@@ -141,17 +141,19 @@ def main():
         h27 = [f for f in feats if f["properties"].get("modis:horizontal-tile") == 27]
         print(f"  {season}: 共 {len(feats)} 景, h27v06 瓦片 {len(h27)} 景")
         ok = 0
-        for item in h27[:6]:
+        n = min(len(h27), 6)
+        for item in h27[:n]:
+            sat = item["id"].split(".")[0]
             try:
                 v, st = sample_modis_lst(item, *CENTER)
                 if st == "ok":
                     ok += 1
-                    print(f"     {item['properties']['start_datetime'][:10]}  {v:6.2f} °C")
+                    print(f"     {item['properties']['start_datetime'][:10]}  {sat}  {v:6.2f} °C")
                 else:
-                    print(f"     {item['properties']['start_datetime'][:10]}  {st}")
+                    print(f"     {item['properties']['start_datetime'][:10]}  {sat}  {st}")
             except Exception as exc:
-                print(f"     {item['properties']['start_datetime'][:10]}  ERR {type(exc).__name__}")
-        print(f"     -> 有效 {ok}/6")
+                print(f"     {item['properties']['start_datetime'][:10]}  {sat}  ERR {type(exc).__name__}")
+        print(f"     -> 有效 {ok}/{n}")
 
     # ---------- 2. Landsat 9 热红外 ----------
     print("\n[2] Landsat 9 C2L2 热红外 (30m) — st_b10")
@@ -194,11 +196,41 @@ def main():
 
     # ---------- 4. DEM ----------
     print("\n[4] Copernicus DEM GLO-30 高程")
-    fc = search("cop-dem-glo-30", "2021-01-01T00:00:00Z/2021-01-31T23:59:59Z", limit=5)
+    # DEM 是静态产品，STAC 里的时间范围按年给；只查单月会返回 0 条
+    fc = search("cop-dem-glo-30", "2021-01-01T00:00:00Z/2021-12-31T23:59:59Z", limit=10)
     dem = fc.get("features", [])
     print(f"  瓦片数: {len(dem)}")
+    for item in dem:
+        print(f"     {item['id']}")
     if dem:
         print(f"  资产: {list(dem[0]['assets'])}")
+
+    # ---------- 5. 双卫星同像元差异 ----------
+    print("\n[5] Terra vs Aqua 同像元对比（为何样本键要含 platform）")
+    fc = search("modis-11A1-061", "2025-02-01T00:00:00Z/2025-02-28T23:59:59Z", limit=300)
+    h27 = [f for f in fc.get("features", [])
+           if f["properties"].get("modis:horizontal-tile") == 27]
+    from collections import defaultdict
+    by_date = defaultdict(dict)
+    for item in h27:
+        d = item["properties"]["start_datetime"][:10]
+        by_date[d][item["id"].split(".")[0]] = item
+    shown = 0
+    for d, sats in sorted(by_date.items(), reverse=True):
+        if "MOD11A1" in sats and "MYD11A1" in sats and shown < 2:
+            vals = {}
+            for sat, item in sats.items():
+                try:
+                    v, st = sample_modis_lst(item, *CENTER, band="LST_Night_1km")
+                    vals[sat] = v if st == "ok" else None
+                except Exception:
+                    vals[sat] = None
+            t, a = vals.get("MOD11A1"), vals.get("MYD11A1")
+            if t is not None and a is not None:
+                print(f"  {d}  夜间 LST:  Terra={t:6.2f} °C  Aqua={a:6.2f} °C  差={t - a:+.2f} °C")
+                shown += 1
+    if not shown:
+        print("  （本次抽样未命中同日均有效的双平台观测）")
 
     print("\n" + "=" * 72)
     print("验证完成")
