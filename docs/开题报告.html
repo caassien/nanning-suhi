@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开题报告：南宁地表热岛强度归因与预测</title>
+<style>
+:root{--ink:#1a1a1a;--muted:#5b6472;--line:#d8dee9;--accent:#0b5f8a;--bg-alt:#f6f8fa;}
+*{box-sizing:border-box;}
+body{margin:0 auto;padding:48px 56px;max-width:920px;color:var(--ink);
+font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+font-size:15px;line-height:1.85;background:#fff;}
+h1{font-size:26px;line-height:1.4;border-bottom:3px solid var(--accent);padding-bottom:14px;margin:0 0 28px;}
+h2{font-size:20px;margin:44px 0 16px;padding-left:12px;border-left:5px solid var(--accent);}
+h3{font-size:16.5px;margin:30px 0 12px;color:#243b53;}
+h4{font-size:15px;margin:22px 0 10px;color:#334e68;}
+p{margin:12px 0;}
+strong{color:#0f2b46;}
+hr{border:0;border-top:1px solid var(--line);margin:36px 0;}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:13.5px;display:block;overflow-x:auto;}
+th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+th{background:var(--bg-alt);font-weight:600;white-space:nowrap;}
+tr:nth-child(even) td{background:#fbfcfd;}
+code{background:#eef2f6;padding:2px 6px;border-radius:4px;font-size:0.88em;
+font-family:"SF Mono",Menlo,Consolas,monospace;color:#0f4c75;}
+pre{background:#1f2933;color:#e6edf3;padding:18px 20px;border-radius:8px;overflow-x:auto;
+font-size:12.5px;line-height:1.6;font-family:"SF Mono",Menlo,Consolas,monospace;}
+pre code{background:none;color:inherit;padding:0;font-size:inherit;}
+blockquote{margin:18px 0;padding:14px 18px;background:#fff8e6;border-left:4px solid #e6a23c;color:#5c4813;}
+blockquote p{margin:6px 0;}
+ul,ol{padding-left:26px;margin:12px 0;}
+li{margin:6px 0;}
+a{color:var(--accent);}
+@media print{
+  body{padding:0;max-width:none;font-size:11.5pt;line-height:1.7;}
+  h2{page-break-after:avoid;} h3{page-break-after:avoid;}
+  table,pre,blockquote{page-break-inside:avoid;}
+  @page{margin:18mm 16mm;}
+}
+</style>
+</head>
+<body>
+<h1 id="_1">开题报告：基于多源卫星与气象数据的南宁地表热岛强度归因与预测</h1>
+<p><strong>课程</strong>：《机器学习项目实战》实践指南（一）
+<strong>研究城市</strong>：广西南宁市
+<strong>报告日期</strong>：2026-11-30</p>
+<hr />
+<h2 id="_2">一、候选问题与选题理由</h2>
+<h3 id="11">1.1 三个候选问题</h3>
+<h4 id="asuhi">候选 A：南宁地表热岛强度（SUHI）的归因与预测 ★选定</h4>
+<p><strong>要解决什么</strong>：把南宁市域切成 1 km 网格，对每个网格、每个可用观测日预测其地表温度（LST），并量化城乡温差（SUHI 强度）由哪些地表属性驱动——建成区不透水面、植被覆盖、水体、地形高程，以及当天的气象条件。</p>
+<p><strong>为什么值得做</strong>：热岛直接关系到居民高温暴露风险与建筑制冷能耗。南宁属于南亚热带季风气候，夏季高温高湿，热环境对健康的影响比北方城市更直接。与"气温"不同，卫星地表温度是空间连续观测，能真正支持"哪个街区最需要绿化/通风廊道"的决策。</p>
+<p><strong>初步数据收集情况</strong>：<strong>已完成实测</strong>，见 1.3 节。3 个主数据源全部打通，样本量充足。</p>
+<h4 id="b">候选 B：南宁空气质量的跨源一致性核验</h4>
+<p><strong>要解决什么</strong>：同一套气象条件下，用卫星反演气溶胶光学厚度（AOD）与地面站点 PM2.5 观测互相核验，建模预测 PM2.5。</p>
+<p><strong>为什么值得做</strong>：空气质量与热岛耦合（气溶胶影响辐射收支），且公共卫生价值明确。</p>
+<p><strong>初步数据收集情况</strong>：Open-Meteo Air-Quality 对南宁有完整数据（PM2.5、PM10、O₃、NO₂ 逐时，实测 96 小时全非空）。<strong>但关键障碍</strong>：真实地面站点数据需 OpenAQ 密钥（实测 401），而 CAMS 再分析本身就是模式产品，用它当"真值"等于自证，缺乏独立验证源。<strong>数据源独立性不足，暂不选。</strong></p>
+<h4 id="c">候选 C：南宁绿地景观格局与地表温度的尺度效应</h4>
+<p><strong>要解决什么</strong>：城区绿地斑块面积、形状、连通度如何影响其降温强度，以及降温效应在多大范围内衰减（降温半径）。</p>
+<p><strong>为什么值得做</strong>：直接服务于"在哪里种树最有效"的规划问题，结论可操作性强。</p>
+<p><strong>初步数据收集情况</strong>：数据与候选 A 完全复用（WorldCover + LST）。<strong>问题在于它更像 A 的子问题</strong>，单独立题则方法上只剩"统计降温幅度"，缺少模型比较的空间，挑战性不足。<strong>建议作为 A 的延伸分析，不单独立题。</strong></p>
+<h3 id="12">1.2 选定题目与理由</h3>
+<p><strong>选定：候选 A —— 南宁地表热岛强度归因与预测。</strong></p>
+<table>
+<thead>
+<tr>
+<th>评估维度</th>
+<th>候选 A</th>
+<th>候选 B</th>
+<th>候选 C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>重要吗</td>
+<td>高温健康风险 + 规划决策</td>
+<td>公共卫生</td>
+<td>绿地规划</td>
+</tr>
+<tr>
+<td>有挑战吗</td>
+<td><strong>高</strong>：云掩蔽、跨投影配准、混淆控制</td>
+<td>中</td>
+<td>中</td>
+</tr>
+<tr>
+<td>数据可行性</td>
+<td><strong>已实测打通</strong></td>
+<td>缺独立验证源</td>
+<td>依赖 A</td>
+</tr>
+<tr>
+<td>模型比较空间</td>
+<td><strong>大</strong></td>
+<td>中</td>
+<td>小</td>
+</tr>
+</tbody>
+</table>
+<p><strong>决定性理由</strong>：候选 A 是唯一一个"三个数据源各自承担不可替代作用、且必须通过比较多种模型才能回答"的题目。这也正好对应指南第 4 节要求逐项回应的五项内容。</p>
+<h3 id="13">1.3 一项必须先说明的实测结论</h3>
+<p>在选题过程中，我先假设"用气象再分析气温做目标"，并对南宁 10 个点位做了实测（ERA5-Land，2024 年 6–8 月，90 天）：</p>
+<table>
+<thead>
+<tr>
+<th>对比方式</th>
+<th>城区 − 郊区 ΔT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>城区 vs 全部郊区（含大明山 1247 m）</td>
+<td><strong>+1.46 °C</strong> ← 假象</td>
+</tr>
+<tr>
+<td>城区 vs 低海拔郊区（剔除 1000 m 以上）</td>
+<td><strong>+0.13 °C</strong> ← 真实</td>
+</tr>
+</tbody>
+</table>
+<p>含山地时那 1.46 °C 差值几乎完全由高程递减率解释（大明山比城区高约 1155 m，按 −6.5 °C/km 正好对应 −1.57 °C）。<strong>控制高程后城乡气温差落在噪声范围内。</strong></p>
+<p>原因很明确：ERA5-Land 网格约 9 km，整个南宁建成区只占 1–2 个格点，<strong>物理上无法分辨城市热岛</strong>。</p>
+<blockquote>
+<p><strong>这条负面结果直接决定了研究设计</strong>：目标变量改为卫星<strong>地表温度 LST</strong>（MODIS 1 km / Landsat 30 m），而非气象站气温。卫星 LST 对地表属性敏感，是研究热岛的正确观测手段。这一步也构成了本项目的一个方法论贡献：证明了"用再分析气温研究城市热岛"在此尺度上不成立。</p>
+</blockquote>
+<hr />
+<h2 id="_3">二、数据来源与采集结果</h2>
+<p><strong>共 5 个数据源</strong>（超出"至少三个"的要求），全部通过自行编写 Python 程序从公开 API 采集，无任何现成数据集下载。采集程序见仓库 <code>src/</code> 目录，可行性验证脚本见 <code>verify_sources.py</code>（本报告所有数字均由该脚本实测得出）。</p>
+<h3 id="1modis-mod11a1-v061">数据源 1：MODIS 地表温度/发射率（MOD11A1 v061）— 主目标变量</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td><code>https://planetarycomputer.microsoft.com/api/stac/v1/search</code>（STAC 检索）+ <code>/api/sas/v1/sign</code>（签名）</td>
+</tr>
+<tr>
+<td>采集方式</td>
+<td>STAC API 按 bbox + 时间检索 → 取得 COG 的 <code>LST_Day_1km</code>/<code>LST_Night_1km</code> 资产 → 对完整 href 请求签名 → HTTP Range 读分块 → <code>zlib</code> 解压 → 按正弦投影响应定位像元</td>
+</tr>
+<tr>
+<td>采集范围</td>
+<td>bbox <code>[108.15, 22.55, 108.65, 23.05]</code>，2024-01-01 至 2025-12-31</td>
+</tr>
+<tr>
+<td>采集数量</td>
+<td><strong>2024 年 7 月 124 景</strong>（其中 h27v06 瓦片 62 景、h28v06 瓦片 62 景）；<strong>11 月 122 景</strong>（h27v06 61 景）；<strong>MOD11A2 八天合成 2024 年全年 92 期</strong></td>
+</tr>
+<tr>
+<td>用途</td>
+<td>提供 1 km 白天/夜间 LST，作为模型目标 y</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测样本</strong>（单像元读取，南宁青秀区 22.817°N, 108.366°E）：</p>
+<table>
+<thead>
+<tr>
+<th>日期</th>
+<th>白天 LST</th>
+<th>夜间 LST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2025-02-28 (Terra)</td>
+<td>nodata（云）</td>
+<td>19.21 °C</td>
+</tr>
+<tr>
+<td>2025-02-28 (Aqua)</td>
+<td>nodata（云）</td>
+<td>17.63 °C</td>
+</tr>
+<tr>
+<td>2024-11-30</td>
+<td>23.31 °C</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2024-11-29</td>
+<td>25.01 °C / 20.89 °C</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2024-11-28</td>
+<td>20.99 °C</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2024-07 多景</td>
+<td><strong>nodata（云掩蔽）</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>已实测到的三个数据问题</strong>：</p>
+<ol>
+<li>
+<p><strong>雨季云掩蔽极重</strong>。南宁 7 月白天 LST，城区 40×40 像元窗口内最差一景仅 5/100 个抽样像元有效，多数景次为 0。旱季 11 月 6 景中有 4 景有效。这直接决定了采集策略必须是"全时段采集 + QC 波段质量筛选"，而非取固定少数日期。</p>
+</li>
+<li>
+<p><strong>同一天存在两颗卫星，不能混用</strong>。该 collection 同时包含 Terra（<code>MOD11A1</code>，约 10:30/22:30 过境）与 Aqua（<code>MYD11A1</code>，约 13:30/01:30 过境）。实测 2025-02-28 同一像元夜间值：<strong>Terra 19.21 °C vs Aqua 17.63 °C，相差 1.58 °C</strong>。二者不可当作同一时次的观测，必须作为独立样本并显式标记平台，否则会把过境时间差异误读成热岛信号。</p>
+</li>
+<li>
+<p><strong>同一日期在 STAC 中会返回多条记录</strong>（两颗卫星各一条），检索时若不去重，样本会被重复计入。</p>
+</li>
+</ol>
+<h3 id="2landsat-98-collection-2-level-2">数据源 2：Landsat 9/8 Collection 2 Level-2 — 高分辨率目标与验证</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td>同上 STAC API，collection <code>landsat-c2-l2</code></td>
+</tr>
+<tr>
+<td>采集方式</td>
+<td>STAC 检索（云量过滤 <code>eo:cloud_cover &lt; 15</code>）→ 签名 → Range 读 <code>lwir11</code>（热红外第 11 波段）与多光谱波段</td>
+</tr>
+<tr>
+<td>采集范围</td>
+<td>bbox <code>[108.20, 22.60, 108.55, 22.95]</code>，2024-01-01 至 2025-12-31</td>
+</tr>
+<tr>
+<td>采集数量</td>
+<td><strong>云量 &lt;15% 共 35 景</strong>；放宽到 &lt;20% 为 42 景</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>30 m 分辨率 LST，用于 (a) 高分辨率验证/上采样对照；(b) 提供 30 m 的植被、水体、建筑指数特征</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测定标参数</strong>（<code>raster:bands</code>）：<code>scale = 0.00341802</code>，<code>offset = 149.0</code>，单位 Kelvin，<code>nodata = 0</code>，<code>data_type = uint16</code>，空间分辨率 30 m。换算：<code>LST(K) = DN × 0.00341802 + 149</code>。</p>
+<p><strong>已实测到的数据问题</strong>：月度分布高度不均——10 月 7 景、11 月 5 景、1 月 4 景，而 6 月为 0 景、7 月仅 1 景。<strong>雨季几乎没有可用的 Landsat 观测</strong>，这与 MODIS 的云问题同源。因此 Landsat 只能作为旱季补充与交叉验证，不能作为主要训练数据。</p>
+<h3 id="3esa-worldcover-10-m">数据源 3：ESA WorldCover 10 m 地表覆盖</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td>STAC API，collection <code>esa-worldcover</code></td>
+</tr>
+<tr>
+<td>采集方式</td>
+<td>签名 → Range 读 COG 分块，按网格中心坐标取像元 → 统计 1 km 格内的地类构成比例</td>
+</tr>
+<tr>
+<td>采集范围</td>
+<td>覆盖研究区共 1 个 3°×3° 瓦片</td>
+</tr>
+<tr>
+<td>采集数量</td>
+<td>实测栅格 <strong>36000 × 36000</strong> 像元，8 bit，deflate 压缩，1024 分块</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>构造"建成区比例、植被比例、水体比例"等核心解释特征</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为何不可替代</strong>：这是唯一能给出<strong>亚公里级地表属性</strong>的源。MODIS 一个 1 km 像元内部可能一半是建筑一半是水塘，只有 10 m 地类图能算清这个构成比——它正是解释"为什么这个像元更热"的直接变量。</p>
+<h3 id="4copernicus-dem-glo-30">数据源 4：Copernicus DEM GLO-30 数字高程</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td>STAC API，collection <code>cop-dem-glo-30</code></td>
+</tr>
+<tr>
+<td>采集方式</td>
+<td>签名 → Range 读 COG</td>
+</tr>
+<tr>
+<td>采集范围</td>
+<td>覆盖研究区 <strong>2 个瓦片</strong>：<code>Copernicus_DSM_COG_10_N23_00_E108_00_DEM</code>、<code>..._N22_00_E108_00_DEM</code></td>
+</tr>
+<tr>
+<td>采集数量</td>
+<td>实测栅格 <strong>3600 × 3600</strong>，float32，deflate 压缩</td>
+</tr>
+<tr>
+<td>用途</td>
+<td><strong>混淆控制的关键变量</strong>。1.3 节已证明高程会伪造成"热岛"；必须把高程（及其派生：坡度、坡向、地形起伏）作为特征与分层变量显式控制</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为何不可替代</strong>：没有它就无法回答"你测到的是热岛还是山坡"。这是本研究中<strong>方法学严谨性的前提</strong>，不是可选项。</p>
+<h3 id="5open-meteo">数据源 5：Open-Meteo 历史气象与空气质量再分析</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td>气象 <code>https://archive-api.open-meteo.com/v1/archive</code>；空气质量 <code>https://air-quality-api.open-meteo.com/v1/air-quality</code></td>
+</tr>
+<tr>
+<td>采集方式</td>
+<td>HTTP GET，多点位批量（经纬度逗号分隔），指定 <code>models=era5_land</code>、<code>timezone=Asia/Shanghai</code></td>
+</tr>
+<tr>
+<td>采集范围</td>
+<td>与 LST 网格配准的采样点，2024-01-01 至 2025-12-31</td>
+</tr>
+<tr>
+<td>采集数量</td>
+<td>实测单次可批量返回 10 点位 × 92 天；空气质量实测 96 小时全非空（PM2.5/PM10/O₃/NO₂）</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>提供<strong>当日气象背景</strong>：风速、云量、降水、相对湿度、气温。热岛强度强烈依赖这些条件——大风和降雨会削弱热岛，晴空无风会放大热岛</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为何不可替代</strong>：地表属性只解释"哪里天生更热"，气象条件解释"哪天热岛更强"。缺了它，模型无法区分空间效应与时间效应，也无法回答指南关心的"什么条件下热岛最严重"。</p>
+<h3 id="_4">采集范围与数量的合理性</h3>
+<ul>
+<li><strong>空间</strong>：以南宁中心城区为核心，bbox 覆盖 0.5° × 0.5°（约 55 km × 51 km），在 1 km 网格下约 <strong>2800 个格点</strong>，足以覆盖城区—近郊—远郊完整梯度。</li>
+<li><strong>时间</strong>：2 年（2024–2025）覆盖两个完整年周期，含两个雨季与两个旱季，可做时间外推验证（用 2024 训练、2025 测试），避免随机划分造成的时间泄漏。</li>
+<li><strong>样本量估算</strong>：若按 QC 筛选后保留约 30% 有效观测，MODIS 白天 + 夜间、Terra + Aqua 合计可得约 <strong>2–3 万条"格点-日期-平台"样本</strong>，对树模型与线性模型均充足。</li>
+</ul>
+<hr />
+<h2 id="_5">三、数据如何支撑任务</h2>
+<h3 id="31">3.1 一条实际采集的样本</h3>
+<p><strong>样本</strong>：2024-11-29 白天，MODIS h27v06 瓦片，南宁市青秀区（22.817°N, 108.366°E）。</p>
+<p><strong>采集过程（全部为实际执行值）</strong>：
+1. STAC 检索命中该日 2 景（h27v06 与 h28v06 各一），取 h27v06。
+2. 投影换算：<code>x = R·λ·cos(φ) = 6371007.181 × radians(108.366) × cos(radians(22.817))</code>，<code>y = R·φ</code>；用 GeoTIFF 标签 <code>ModelTiepoint (11119505.197665, 3335851.5593)</code> 与 <code>ModelPixelScale (926.625433)</code> 求得行列号 <code>col=1186, row=861</code>。
+3. Range 读取该像元所在 512×512 分块，<code>zlib</code> 解压，取偏移 <code>2 × ((861 mod 512) × 512 + (1186 mod 512))</code> 处的 uint16 原始值。
+4. 定标：<code>LST = DN × 0.02 − 273.15</code>，得到 <strong>25.01 °C</strong>（同景另一时次为 20.89 °C，2024-11-30 为 23.31 °C）。</p>
+<p><strong>这个样本代表什么</strong>：它不是"南宁的温度"，而是<strong>11 月 29 日过境时刻、青秀区核心区约 1 km² 范围内的平均地表温度</strong>。MODIS 白天过境约在当地 10:30–13:30，因此它记录的是上午至正午的地表受热状态，而不是日最高温，也不代表夜间热积累。</p>
+<p><strong>特别说明</strong>：同一天若 Terra 与 Aqua 都有观测，会得到两个不同的值（实测夜间相差 1.58 °C）。因此本研究的样本单位不是"格点-日"，而是<strong>"格点-日期-平台"</strong>，过境时刻作为显式特征参与建模。</p>
+<p><strong>哪些信息可作为模型输入</strong>（同一格点，同一日期）：</p>
+<table>
+<thead>
+<tr>
+<th>特征组</th>
+<th>具体变量</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>地表构成</td>
+<td>建成区比例、林草地比例、水体比例、耕地比例</td>
+<td>WorldCover 10 m 统计到 1 km</td>
+</tr>
+<tr>
+<td>地形</td>
+<td>高程、坡度、坡向、地形起伏度</td>
+<td>Copernicus DEM 30 m 统计到 1 km</td>
+</tr>
+<tr>
+<td>植被与水分</td>
+<td>NDVI、NDWI、反照率（由多光谱波段计算）</td>
+<td>Landsat 9（旱季可用时）</td>
+</tr>
+<tr>
+<td>气象背景</td>
+<td>日均风速、日最大风速、云量、降水量、相对湿度、气温</td>
+<td>Open-Meteo ERA5-Land</td>
+</tr>
+<tr>
+<td>时空坐标</td>
+<td>经度、纬度、年积日、季节指示</td>
+<td>派生</td>
+</tr>
+</tbody>
+</table>
+<p><strong>希望模型输出什么</strong>：该格点当日 LST 的预测值（回归）。由此可派生两个业务指标：
+- <strong>热岛强度</strong> <code>SUHI = LST_格点 − LST_郊区参考</code>，其中郊区参考取该日低海拔、高植被格点的 LST 分位数（如 20th percentile），以消除日际天气影响；
+- <strong>热风险等级</strong>，按 SUHI 分档（如 &lt;1 °C 无、1–3 °C 轻、3–5 °C 中、&gt;5 °C 重）。</p>
+<h3 id="32">3.2 三个数据源怎样配合使用</h3>
+<p>关键在于<strong>它们对齐在同一个"格点-日"键上</strong>，而这一步本身就是本项目最主要的技术难点：</p>
+<pre><code>        空间维度：统一到 1 km 网格（研究区 2800 个格点）
+        ┌──────────────────────────────────────────────┐
+        │  WorldCover 10m ──统计──&gt; 地类比例（静态）    │
+        │  Copernicus DEM 30m ─统计─&gt; 地形量（静态）    │
+        │  Landsat 30m ──重采样──&gt; NDVI/NDWI（准静态）  │
+        └──────────────────────────────────────────────┘
+                              ↓ 按 grid_id 连接
+        ┌──────────────────────────────────────────────┐
+        │  MODIS LST 1km ──&gt; 目标 y（动态，逐日）        │
+        │  Open-Meteo    ──&gt; 气象 X（动态，逐日）        │
+        └──────────────────────────────────────────────┘
+               键 = (grid_id, date, platform)
+</code></pre>
+<p><strong>具体配合方式</strong>：</p>
+<ol>
+<li>
+<p><strong>静态特征 × 动态目标</strong>：WorldCover/DEM/Landsat 提供"这个格点长什么样"（不随时间变），MODIS 提供"这天它多热"。模型学习的是"地表属性如何在给定气象条件下转化为地表温度"。</p>
+</li>
+<li>
+<p><strong>卫星目标 × 气象解释</strong>：同一日期，所有格点共享同一套气象背景，但 LST 的空间差异由地表属性决定。这种"同日跨格点"结构天然构成配对比较，能有效剥离天气影响——相当于对每一天做一次内部对照。</p>
+</li>
+<li>
+<p><strong>三个源互相校验</strong>：</p>
+</li>
+<li>MODIS 1 km 与 Landsat 30 m 在同一天重叠时互相验证（Landsat 重采样到 1 km 后与 MODIS 比较，偏差应 &lt; 2–3 K）；</li>
+<li>WorldCover 的建成区比例应与 DEM 的建筑高程异常、Landsat 的 NDVI 低值区在空间上一致，可用于发现配准错误；</li>
+<li>Open-Meteo 的降水/云量与 MODIS 的 QC 有效像元比例应负相关——若某日云量高而 LST 却全有效，说明 QC 筛选有漏洞。</li>
+</ol>
+<hr />
+<h2 id="_6">四、机器学习实施方案</h2>
+<h3 id="41">4.1 数据探索</h3>
+<p>计划在建模前回答以下问题，并全部用图表记录：</p>
+<ol>
+<li><strong>样本分布</strong>：LST 的直方图与季节分布；城乡梯度上 SUHI 的分布是否双峰。</li>
+<li><strong>缺失情况</strong>：按月份统计 MODIS 有效像元率（已实测：7 月极低、11 月约 67%）。这是<strong>非随机缺失（MNAR）</strong>——云遮挡与天气系统相关，因此缺失本身携带信息。</li>
+<li><strong>类别数量</strong>：WorldCover 地类在研究区内的实际类别数与各类占比（预期以耕地、林草地、建成区、水体为主）。</li>
+<li><strong>空间自相关</strong>：用 Moran's I 检查 LST 的空间自相关强度，这决定交叉验证必须按空间分块而非随机划分。</li>
+<li><strong>混淆诊断</strong>：LST 与高程的散点图与相关系数——用于确认高程效应量级，并验证控制后残余的城乡差异是否真实。</li>
+</ol>
+<h3 id="42">4.2 数据整理与整合</h3>
+<table>
+<thead>
+<tr>
+<th>数据问题</th>
+<th>处理方案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>投影不一致</strong></td>
+<td>MODIS 为正弦投影，Landsat 为 UTM 48N，DEM/WorldCover 为各自网格。统一重采样到 1 km 等距网格（EPSG:32648 或经纬度格），用双线性（连续量）与最近邻（类别量）分别处理</td>
+</tr>
+<tr>
+<td><strong>瓦片跨界</strong></td>
+<td>已实测：南宁在 22.8°N 恰好横跨 h27/h28 两个 MODIS 瓦片（正弦投影下瓦片经度范围随纬度收缩）。必须按瓦片几何判断归属，不能假定一个瓦片够用</td>
+</tr>
+<tr>
+<td><strong>双卫星重复观测</strong></td>
+<td>已实测：同日 Terra 与 Aqua 各一条记录，夜间 LST 相差 1.58 °C。将平台（MOD/MYD）作为独立字段并入键，键改为 <code>(grid_id, date, platform)</code>；建模时先分平台建模或把平台与过境时间作为类别特征</td>
+</tr>
+<tr>
+<td><strong>云掩蔽与无效值</strong></td>
+<td>MODIS 用 QC 波段筛选（只保留最高质量等级）+ 原始值 0 视为 nodata；Landsat 用 <code>qa_pixel</code> 波段剔除云/云影/卷云</td>
+</tr>
+<tr>
+<td><strong>时空对齐</strong></td>
+<td>WorldCover/DEM 为静态，直接按格点统计；Landsat 为过境时刻，与 MODIS 日期不完全重合，用"最近可用日期"匹配并加时间差标记</td>
+</tr>
+<tr>
+<td><strong>时间泄漏</strong></td>
+<td>按时间切分（2024 训练 / 2025 测试），绝不做随机划分</td>
+</tr>
+<tr>
+<td><strong>空间泄漏</strong></td>
+<td>交叉验证采用空间分块（spatial block CV）或按行政区留一</td>
+</tr>
+<tr>
+<td><strong>量纲差异</strong></td>
+<td>比例类特征在 [0,1]，气象量纲差异大，树模型不需标准化但线性模型与神经网络需标准化</td>
+</tr>
+</tbody>
+</table>
+<h3 id="43">4.3 特征构建</h3>
+<p><strong>从 10 m 地类到 1 km 特征</strong>：对每个 1 km 格点，统计内部 WorldCover 各类像元的占比（建成区比例、林草地比例、水体比例、耕地比例），以及<strong>景观格局指标</strong>：斑块密度、最大斑块指数、边缘密度、香农多样性指数——这些刻画"破碎化程度"，通常比单纯比例更有解释力。</p>
+<p><strong>从 30 m DEM 到 1 km 地形特征</strong>：高程均值、标准差（地形起伏）、坡度均值、坡向分解为 sin/cos 两个连续量（避免 0°/360° 断裂）。</p>
+<p><strong>从多光谱到指数</strong>：NDVI = (NIR−Red)/(NIR+Red)；NDWI = (Green−NIR)/(Green+NIR)；反照率由蓝/绿/红/近红外/短波红外加权合成。全部在 30 m 计算后再降尺度到 1 km，避免在粗分辨率上算指数丢失信息。</p>
+<p><strong>从气象到时间特征</strong>：日最大风速、日均风速、云量、降水量、相对湿度、气温；以及派生量——连续无雨日数、热浪指示（连续 3 日气温 &gt; 35 °C）、年积日的周期编码 sin/cos。</p>
+<p><strong>交互与非线性</strong>：显式构造"建成区比例 × 风速""植被比例 × 云量"等交互项，因为物理上热岛强度依赖于地表属性与气象条件的乘积效应。</p>
+<h3 id="44">4.4 模型选择与比较</h3>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>方法</th>
+<th>选择理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>基线 1</strong></td>
+<td>全局均值（预测训练集 LST 均值）</td>
+<td>检验模型是否学到了任何东西的下限</td>
+</tr>
+<tr>
+<td><strong>基线 2</strong></td>
+<td>气候态基线（同格点同季节历史均值）</td>
+<td>真实业务参照：不含任何地表信息的"经验预报"</td>
+</tr>
+<tr>
+<td><strong>基线 3</strong></td>
+<td>多元线性回归（地表属性 + 气象）</td>
+<td>可解释性基准；若复杂模型打不过它，说明架构无必要</td>
+</tr>
+<tr>
+<td><strong>模型 1</strong></td>
+<td>随机森林</td>
+<td>非线性与交互的稳健基准，对特征缩放不敏感，可给特征重要性</td>
+</tr>
+<tr>
+<td><strong>模型 2</strong></td>
+<td>XGBoost / LightGBM</td>
+<td>结构化表格数据的强基线，带正则化控制过拟合</td>
+</tr>
+<tr>
+<td><strong>模型 3</strong></td>
+<td>地理加权回归（GWR）或空间随机森林</td>
+<td><strong>显式建模空间非平稳性</strong>——同一地表属性在城区与郊区的效应可能不同</td>
+</tr>
+<tr>
+<td><strong>模型 4</strong></td>
+<td>混合效应模型 / 带空间随机效应的 GAM</td>
+<td>在可解释框架内分离"固定效应（地表+气象）"与"空间随机效应"，直接回答归因问题</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么这样选</strong>：题目包含<strong>预测</strong>与<strong>归因</strong>两个目标，因此模型池必须同时覆盖"预测精度高但黑箱"（GBDT）与"可解释、能做推断"（线性/GAM/混合效应）两类。仅用 GBDT 无法回答"哪个因素贡献多少"；仅用线性模型无法捕捉阈值效应与交互。两者对比本身就是结论的一部分。</p>
+<h3 id="45">4.5 结果评估</h3>
+<p><strong>数据划分</strong>：
+- 主划分：<strong>时间外推</strong>（2024 训练 → 2025 测试），检验跨年泛化；
+- 辅助：<strong>空间分块 CV</strong>（5 折，按连通空间块划分），检验跨区域泛化；
+- 严格禁止随机划分（会造成同一天相邻格点同时出现在训练与测试集）。</p>
+<p><strong>指标</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>层面</th>
+<th>指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>逐格点 LST 回归</td>
+<td>RMSE、MAE、R²、偏差（Bias，检验系统性高估/低估）</td>
+</tr>
+<tr>
+<td>热岛强度（派生量）</td>
+<td>SUHI 的 MAE、以及分档热风险等级的 F1 / 混淆矩阵</td>
+</tr>
+<tr>
+<td>归因</td>
+<td>特征重要性（置换重要性）、SHAP 值、偏依赖曲线</td>
+</tr>
+<tr>
+<td>稳健性</td>
+<td>分组误差分析：按季节、按城乡梯度、按晴/雨天分别报告</td>
+</tr>
+<tr>
+<td>基线对比显著性</td>
+<td>Diebold-Mariano 检验或配对 bootstrap，确认差异非随机</td>
+</tr>
+</tbody>
+</table>
+<p><strong>验收标准</strong>：模型应显著优于气候态基线（RMSE 降低 ≥ 15%），且在 2025 年独立测试集上保持同量级；若做不到，需明确报告失败并分析原因（如云掩蔽导致样本选择偏差）。</p>
+<hr />
+<h2 id="_7">五、已完成的前期工作</h2>
+<p>本报告的所有数据可行性结论均来自实际代码执行，已完成：</p>
+<ol>
+<li><strong><code>verify_sources.py</code></strong>：5 个数据源的连通性与真实数据验证，含纯标准库的 COG/GeoTIFF 解析器（不依赖 GDAL/rasterio）、MODIS 正弦投影坐标换算、Range 分块读取与 zlib 解压。</li>
+<li><strong>实测取得真实 LST 像元值</strong>（25.01 °C / 20.89 °C / 23.31 °C 等），证明整条链路可跑通。</li>
+<li><strong>实测量化了云掩蔽问题</strong>（7 月 5/100 有效、11 月 4/6 有效），并据此确定采集策略。</li>
+<li><strong>实测否证了"气象再分析气温可用于城市热岛研究"</strong>（控制高程后城乡差仅 +0.13 °C），据此把目标变量改为卫星 LST。</li>
+</ol>
+<hr />
+<h2 id="_8">六、风险与应对</h2>
+<table>
+<thead>
+<tr>
+<th>风险</th>
+<th>可能性</th>
+<th>应对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>云掩蔽导致雨季样本过少</td>
+<td>高（已实测）</td>
+<td>主用旱季 + 全时段 QC 筛选；引入 MOD11A2 八天合成补足；报告中显式说明样本选择偏差</td>
+</tr>
+<tr>
+<td>MODIS 与 Landsat 配准偏差</td>
+<td>中</td>
+<td>用已知地标（如邕江水体）做几何校验；重叠日交叉验证</td>
+</tr>
+<tr>
+<td>时间泄漏导致指标虚高</td>
+<td>中</td>
+<td>强制时间外推 + 空间分块 CV</td>
+</tr>
+<tr>
+<td>高程混淆未被完全控制</td>
+<td>中</td>
+<td>高程显式入模 + 分层分析（低海拔子集单独建模）</td>
+</tr>
+<tr>
+<td>归因结论因果性过强</td>
+<td>中</td>
+<td>只表述为"关联与预测贡献"，不做因果断言；用 DAG 明确假设</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_9">七、代码仓库</h2>
+<p>项目代码使用 GitHub 管理，仓库地址：</p>
+<p><strong>https://github.com/caassien/nanning-suhi</strong></p>
+<p>仓库包含完整采集程序、可行性验证脚本（<code>verify_sources.py</code>）、运行说明（<code>README.md</code>）以及本报告源文件。</p>
+<p>代码结构规划：</p>
+<pre><code>├── verify_sources.py      # 数据源可行性验证（已完成）
+├── export_report.py       # 报告导出（Markdown → HTML / DOCX）
+├── src/
+│   ├── acquire/           # 各数据源采集脚本
+│   ├── preprocess/        # 网格化、重采样、QC 筛选、特征构建
+│   ├── features/          # 景观格局、指数计算
+│   ├── models/            # 基线与各模型实现
+│   └── evaluate/          # 评估与图表
+├── data/                  # 采集的原始与中间数据（gitignore）
+├── docs/
+│   ├── 开题报告.md         # 报告源文件
+│   ├── 开题报告.html       # 提交用格式
+│   └── 开题报告.docx       # 提交用格式
+└── README.md              # 运行说明
+</code></pre>
+</body>
+</html>

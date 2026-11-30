@@ -1,0 +1,39 @@
+# 数据（体积大，可重新采集）
+data/
+*.tif
+*.tiff
+*.hdf
+*.nc
+*.parquet
+*.gpkg
+*.shp
+*.shx
+*.dbf
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*~
+
+# 临时文件
+*.log
+tmp/
+.tmp/
+
+# 报告导出中间产物（源文件 docs/开题报告.md 纳入版本控制）
+~$*.docx机器学习实战项目指南一.pdf
