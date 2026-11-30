@@ -23,9 +23,15 @@ venv/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# PyCharm
+.idea/
+*.iml
+*.iws
+*.ipr
+workspace.xml
+
 # 编辑器与系统
 .vscode/
-.idea/
 .DS_Store
 *.swp
 *~
@@ -35,5 +41,8 @@ venv/
 tmp/
 .tmp/
 
+# 课程材料（非项目代码）
+机器学习实战项目指南一.pdf
+
 # 报告导出中间产物（源文件 docs/开题报告.md 纳入版本控制）
-~$*.docx机器学习实战项目指南一.pdf
+~$*.docx

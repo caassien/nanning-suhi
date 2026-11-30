@@ -56,17 +56,15 @@
 
 ### 环境
 
-只依赖 Python 标准库即可完成数据采集验证，无需 GDAL/rasterio。
+Python 3.9 及以上。**数据采集与验证脚本只使用标准库**，无需 GDAL、rasterio 或任何第三方包。
 
-```bash
-python3 --version   # 3.9+
-```
+在 PyCharm 中打开本项目：
 
-报告导出额外需要：
+1. `File → Open` 选择项目根目录
+2. `Settings → Project → Python Interpreter` 新建一个虚拟环境（venv，Python 3.9+）
+3. 需要跑报告导出时，在 `Terminal` 里执行 `pip install -r requirements.txt`
 
-```bash
-pip install markdown python-docx
-```
+只有 `export_report.py` 需要第三方包（`markdown`、`python-docx`）；`verify_sources.py` 装了零依赖也能跑。
 
 ### 验证数据源连通性
 
@@ -74,7 +72,9 @@ pip install markdown python-docx
 python3 verify_sources.py
 ```
 
-输出各数据源的连通性、影像数量、真实 LST 像元值与云掩蔽情况。
+在 PyCharm 里也可以直接右键 `verify_sources.py → Run 'verify_sources'`。
+
+输出各数据源的连通性、影像数量、真实 LST 像元值与云掩蔽情况。全部请求走标准库 `urllib`，不需要额外配置。
 
 ### 重新导出开题报告
 
@@ -82,7 +82,13 @@ python3 verify_sources.py
 python3 export_report.py
 ```
 
-从 `docs/开题报告.md` 生成 `docs/开题报告.html` 与 `docs/开题报告.docx`。
+从 `docs/开题报告.md` 生成 `docs/开题报告.html` 与 `docs/开题报告.docx`。改完 Markdown 源文件后重跑一次即可。
+
+### PyCharm 常见问题
+
+- **控制台中文乱码**：`Settings → Editor → File Encodings` 全部设为 `UTF-8`；`Help → Edit Custom VM Options` 加一行 `-Dfile.encoding=UTF-8`。
+- **脚本跑很慢**：`verify_sources.py` 会实时请求 NASA/Planetary Computer，单次要读若干景影像。PyCharm 的 Run 窗口里能看到逐行输出，属正常现象。
+- **网络超时**：脚本对每个请求设了超时。若某数据源偶尔失败会打印 `ERR`，重跑一次即可，不影响其他数据源。
 
 ## 坐标换算说明
 
