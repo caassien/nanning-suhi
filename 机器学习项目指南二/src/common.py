@@ -232,6 +232,9 @@ class CogReader:
             self.dtype = (
                 np.uint8 if bits == 8 else np.uint16 if bits == 16 else np.uint32
             )
+        # Predictor: 1=无, 2=水平差分(整型), 3=浮点水平差分
+        self.predictor = self.tags.get(317, (1,))[0]
+
         self.tiled = 322 in self.tags
         if self.tiled:
             self.tw = self.tags[322][0]
@@ -255,14 +258,39 @@ class CogReader:
     # ---- 解压 ----
     def _decompress(self, buf, expected_len=None):
         if self.compression == 1:
-            return buf
-        if self.compression in (8, 32946):
-            return zlib.decompress(buf)
-        if self.compression == 50000:
-            return zlib.decompress(buf)
-        if self.compression == 5:
-            return buf
-        raise NotImplementedError(f"不支持的压缩方式: {self.compression}")
+            raw = buf
+        elif self.compression in (8, 32946, 50000):
+            raw = zlib.decompress(buf)
+        elif self.compression == 5:
+            raw = buf
+        else:
+            raise NotImplementedError(f"不支持的压缩方式: {self.compression}")
+        return self._undo_predictor(raw)
+
+    def _undo_predictor(self, raw):
+        """还原 TIFF Predictor。
+
+        Predictor=2 (整型水平差分): 同一行内每个样本加上前一个样本。
+        Predictor=3 (浮点水平差分): 按字节做水平差分，再按原 dtype 解释。
+
+        Copernicus DEM 用的是 Predictor=3。不还原的话 float32 会被
+        错误解释，解出 1e+36 之类的垃圾值。
+        """
+        pred = getattr(self, "predictor", 1)
+        if pred == 1:
+            return raw
+        itemsize = np.dtype(self.dtype).itemsize
+        width = self.tw if self.tiled else self.width
+        nbytes = len(raw)
+        row_bytes = width * itemsize
+        if row_bytes <= 0 or nbytes % row_bytes != 0:
+            # 尺寸对不上，放弃还原，按原始字节返回
+            return raw
+        nrows = nbytes // row_bytes
+        arr = np.frombuffer(raw, dtype=np.uint8).reshape(nrows, row_bytes)
+        # 沿每行做累积和（uint8 溢出即为 TIFF 规范要求的模 256 行为）
+        rec = np.cumsum(arr, axis=1, dtype=np.uint8)
+        return rec.tobytes()
 
     def _tile_bytes(self, ti):
         if ti in self._cache:

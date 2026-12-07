@@ -80,23 +80,42 @@ Planetary Computer 对高频请求返回 **HTTP 429**。`common.py` 中内置了
 
 南宁在 22.8°N 横跨 MODIS h27/h28 两个瓦片（正弦投影下瓦片经度范围随纬度收缩）。采集时先判断研究区是否落在本瓦片，不在则跳过，避免无谓请求。
 
+### DEM 数据源为何用 NASADEM 而非 Copernicus
+
+Copernicus DEM 的 COG 使用 TIFF `Predictor=3`（浮点水平预测器），zlib 解压后还需 GDAL 特有的逆预测步骤。纯标准库复现该步骤实测不可靠（约 30% 像元解出无效值）。NASADEM 是 `Predictor=1` + uint16，标准解压即得真实高程，实测南宁城区约 92.5 m，有效格点 2450/2500。
+
+若后续要用 Copernicus DEM，需改用 `rasterio` 读取，或接入 GDAL。
+
 ## 已知问题（详见数据集报告 4.5 节）
 
-1. **DEM 解析缺陷**：Copernicus DEM 使用 GeoTIFF `Predictor=3`（浮点水平预测器），当前 `CogReader` 未实现逆预测，导致 `elev_mean` 缺失 75%、454 条越界。MODIS 是 uint16 无预测器，不受影响。
-2. **时间覆盖不足**：仅 3 个采集日（其中 1 天全云），无法分析季节性。
-3. **QC 未采集**：为规避限流，`qc_day`/`qc_night` 大面积为空。
-4. **Landsat 未采集**：缺少 30 m 验证与 NDVI/NDWI 特征。
+1. **时间覆盖不足**：仅 2024 年 11–12 月共 10 个采集日（白天有效 7 天），无法做季节性分析，导致候选集 C/H 与 A/G 完全相同。
+2. **QC 未采集**：为规避限流，`qc_day`/`qc_night` 全空，候选集 D 用云量+降水的晴空代理替代。
+3. **Landsat 未采集**：缺少 30 m 验证与 NDVI/NDWI 特征。
+4. **气象空间重复**：仅 16 个采样点就近匹配到 1587 格点，同一点被多个格点共用。
 
 ## 数据规模
 
-| 文件 | 行数 | 说明 |
+| 文件 | 规模 | 说明 |
 |---|---|---|
-| `data/modis_lst.csv` | 3 955 | MODIS LST |
-| `data/weather.csv` | 976 | 气象 |
-| `data/air_quality.csv` | 976 | 空气质量 |
-| `data/landcover.csv` | 2 500 | 地表覆盖 |
-| `data/dem.csv` | 2 500 | 地形 |
-| `data/integrated.csv` | 3 910 × 52 | 整合宽表 |
+| `data/modis_lst.csv` | 22 617 行 | MODIS LST，10 个观测日 |
+| `data/weather.csv` | 976 行 | 气象，16 采样点 |
+| `data/air_quality.csv` | 976 行 | 空气质量 |
+| `data/landcover.csv` | 2 500 行 | 地表覆盖（50×50 全域） |
+| `data/dem.csv` | 2 450 行 | NASADEM 地形 |
+| `data/integrated.csv` | 22 003 × 52 | 整合宽表 |
+| `data/ds_A.csv` | 15 331 × 52 | 候选集 A（主方案，白天） |
+| `data/ds_B.csv` | 19 801 × 52 | 候选集 B（夜间） |
+| `data/ds_F.csv` | 5 452 × 52 | 候选集 F（城区及近郊） |
+
+## 一键重跑
+
+数据采集完成后，后续步骤可一键执行：
+
+```bash
+python run_all.py
+```
+
+依次运行质量检查 → 整合 → EDA → 候选数据集 → 报告导出。
 
 ## 复现报告
 

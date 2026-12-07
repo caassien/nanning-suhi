@@ -31,7 +31,7 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <hr />
 <h2>一、数据质量与整合</h2>
 <h3>1.1 各数据源盘点</h3>
-<p>本阶段实际采集并落盘 5 个数据源，均为自行编写 Python 程序从公开 API 获取。</p>
+<p>本阶段实际采集并落盘 5 个数据源，均为自行编写 Python 程序从公开 API 获取，无任何现成数据集下载。</p>
 <table>
 <thead>
 <tr>
@@ -45,8 +45,8 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tbody>
 <tr>
 <td>MODIS LST (MOD11A1/MYD11A1)</td>
-<td>3 955</td>
-<td>2024-11-01 至 2024-11-27，1 km 网格</td>
+<td>22 617</td>
+<td>2024-11-01 至 2024-12-31，共 10 个观测日，1 km 网格</td>
 <td><code>lst_day_c</code>, <code>lst_night_c</code>, <code>platform</code></td>
 <td>主目标变量 y</td>
 </tr>
@@ -72,22 +72,22 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <td>地表覆盖构成</td>
 </tr>
 <tr>
-<td>Copernicus DEM 30 m</td>
-<td>2 500</td>
-<td>全域 50×50 格点</td>
+<td>NASADEM 高程 30 m</td>
+<td>2 450</td>
+<td>全域 50×50 格点（缺 50 个边界格点）</td>
 <td><code>elev_mean</code>, <code>slope_mean</code>, <code>relief_m</code></td>
 <td>地形混淆控制</td>
 </tr>
 </tbody>
 </table>
-<p><strong>与开题报告的对照</strong>：开题计划采集 2 年（2024–2025）数据。本阶段实际采集为 2024 年 11 月共 3 个有效观测日，原因是：</p>
+<p><strong>与开题报告的对照</strong>：开题计划采集 2 年（2024–2025）。本阶段实际采集为 2024 年 11–12 月共 10 个观测日，主要原因是：</p>
 <ol>
-<li>单景 MODIS 需 4 次 HTTP Range 请求，Planetary Computer 对高频请求返回 <strong>HTTP 429 限流</strong>，实测需将请求间隔控制在 0.35 s 以上；</li>
-<li>MODIS 的 QC 波段会使请求量翻倍，本阶段为规避限流暂未采集（<code>--no-qc</code> 模式）。</li>
+<li>单景 MODIS 需多次 HTTP Range 请求，Planetary Computer 对高频请求返回 <strong>HTTP 429 限流</strong>，实测需将请求间隔控制在 0.35 s 以上；</li>
+<li>雨季云掩蔽严重（开题阶段已验证 7 月最差一景 100 个抽样像元中仅 5 个有效），11–12 月旱季的可用观测密度天然更高。</li>
 </ol>
-<p>因此<strong>样本时间跨度不足</strong>，覆盖 3 个观测日而非计划的 730 天。这一点在候选数据集设计和后续补充采集中需要处理。</p>
+<p><strong>结论</strong>：数据量足以支撑本阶段的质量检查、整合、EDA 与候选数据集比较，但<strong>时间跨度仍不足以做季节性分析</strong>（见 Q4）。</p>
 <h3>1.2 质量检查规则与结果</h3>
-<p>检查脚本 <code>src/clean/quality_check.py</code>，结果见 <code>docs/quality_report.json</code>。</p>
+<p>检查脚本 <code>src/clean/quality_check.py</code>，完整结果见 <code>docs/quality_report.json</code>。</p>
 <p><strong>检查规则</strong>：</p>
 <table>
 <thead>
@@ -103,7 +103,7 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </tr>
 <tr>
 <td>重复</td>
-<td>按声明的主键（<code>grid_id</code>+<code>date</code>+<code>platform</code>）检查重复</td>
+<td>按声明的主键（<code>grid_id</code>+<code>date</code>+<code>platform</code>）检查</td>
 </tr>
 <tr>
 <td>取值范围</td>
@@ -111,7 +111,7 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </tr>
 <tr>
 <td>单位一致性</td>
-<td>确认温度单位为 °C、风速 m/s、降水 mm</td>
+<td>温度统一 °C、风速 m/s、降水 mm、高程 m</td>
 </tr>
 </tbody>
 </table>
@@ -129,9 +129,9 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tbody>
 <tr>
 <td>modis_lst</td>
-<td>3 955</td>
-<td><code>lst_day_c</code> 缺失 2 655 (67.1%)、<code>lst_night_c</code> 缺失 634 (16.0%)</td>
-<td><strong>45 条 (1.14%)</strong></td>
+<td>22 617</td>
+<td><code>lst_day_c</code> 缺失 6 852 (30.3%)、<code>lst_night_c</code> 缺失 2 264 (10.0%)、<code>qc_*</code> 100%</td>
+<td><strong>614 条 (2.71%)</strong></td>
 <td>无</td>
 </tr>
 <tr>
@@ -157,17 +157,17 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </tr>
 <tr>
 <td>dem</td>
-<td>2 500</td>
-<td><strong><code>elev_mean</code> 缺失 1 875 (75.0%)</strong></td>
+<td>2 450</td>
 <td>无</td>
-<td><strong>454 条越界</strong></td>
+<td>无</td>
+<td><strong>无</strong></td>
 </tr>
 </tbody>
 </table>
 <h3>1.3 发现的问题与处理</h3>
-<h4>问题一：白天 LST 缺失率高达 67.1%</h4>
-<p><strong>现象</strong>：白天 LST 仅 1 300 / 3 955 有效，夜间为 3 321 / 3 955 有效。</p>
-<p><strong>处理前后的实际记录</strong>（MODIS，2024-11-05，Aqua）：</p>
+<h4>问题一：白天 LST 缺失 30.3%</h4>
+<p><strong>现象</strong>：白天 LST 有效 15 765 / 22 617，夜间有效 20 353 / 22 617。夜间有效率高得多。</p>
+<p><strong>处理前后的实际记录</strong>（MODIS，2024-11-07，Aqua）：</p>
 <table>
 <thead>
 <tr>
@@ -177,29 +177,92 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </thead>
 <tbody>
 <tr>
-<td><code>lst_day_c</code> = 空值，<code>lst_night_c</code> = 19.25</td>
-<td>保留为夜间样本，<code>lst_day_c</code> 标记为缺失</td>
+<td><code>lst_day_c</code>=空，<code>lst_night_c</code>=19.25</td>
+<td>保留为夜间样本，<code>lst_day_c</code> 标为缺失</td>
 </tr>
 <tr>
-<td><code>lst_day_c</code> = 28.43，<code>lst_night_c</code> = 20.11</td>
+<td><code>lst_day_c</code>=28.43，<code>lst_night_c</code>=20.11</td>
 <td>保留为双目标样本</td>
 </tr>
 </tbody>
 </table>
-<p><strong>处理依据</strong>：缺失的原因是云掩蔽（开题阶段已验证 7 月最差一景 100 个抽样像元中仅 5 个有效）。这类缺失属于<strong>非随机缺失</strong>，与天气系统相关。处理方式为<strong>保留夜间观测、白天缺失不插补</strong>，因为插补会引入虚假的晴空假设。候选数据集 A（白天）与 B（夜间）正是为此而设。</p>
-<h4>问题二：DEM 数据存在解析缺陷（已记录，待修）</h4>
-<p><strong>现象</strong>：<code>elev_mean</code> 缺失 75%，且 454 条记录出现 <code>-3.1e+36</code> 量级的无效值。</p>
-<p><strong>根本原因</strong>：Copernicus DEM 的 GeoTIFF 使用 <strong><code>Predictor = 3</code>（浮点水平预测器）</strong>，deflate 解压后还需执行逆预测步骤。当前 <code>CogReader</code> 未实现该步骤，导致 float32 被错误解释。MODIS 使用 uint16 且无预测器，故不受影响。</p>
-<p><strong>处理方式</strong>：本报告如实记录该缺陷。质量检查已将其标记为越界（<code>elev_mean</code> 应在 [-100, 2000]），候选数据集 E 使用前会先剔除异常值。<strong>这是当前数据的已知局限</strong>，后续需在 <code>CogReader</code> 中实现浮点预测器解码后重新采集。</p>
-<h4>问题三：MODIS 主键重复 45 条</h4>
-<p><strong>现象</strong>：按 <code>grid_id</code>+<code>date</code>+<code>platform</code> 检查出 45 条重复。</p>
-<p><strong>原因</strong>：同一日期在 STAC 中会因 Terra 与 Aqua 各返回一条记录，且同一卫星可能因瓦片重叠产生重复。</p>
-<p><strong>处理</strong>：整合阶段 <code>drop_duplicates</code> 去除，3 955 → 3 910 行。</p>
-<h4>问题四：气象与空气质量格点稀疏</h4>
-<p><strong>现象</strong>：首次整合时，气象按 <code>grid_id</code> 精确匹配仅成功 25 条（3 910 中 3 885 未匹配）。</p>
-<p><strong>原因</strong>：为控制 API 请求量，气象数据按步长 15 抽样采集，只有 16 个格点，而 MODIS 主表有 1 580 个格点。</p>
-<p><strong>处理</strong>：改为<strong>经纬度就近匹配</strong>——为每个主表格点寻找同日最近的采样点。处理后 3 910 条全部匹配成功。</p>
-<p><strong>未匹配记录举例</strong>：格点 <code>g000_005</code>（108.205°E, 22.555°N）在气象表中不存在同名 <code>grid_id</code>，就近匹配到 <code>g000_000</code>（108.155°E, 22.555°N），距离约 5.1 km。</p>
+<p><strong>处理依据</strong>：缺失源于云掩蔽。这属于<strong>非随机缺失</strong>，与天气系统相关，插补会引入虚假的晴空假设。处理方式是<strong>保留夜间观测、白天缺失不插补</strong>，并用候选集 A（白天）与 B（夜间）分别建模。</p>
+<h4>问题二：DEM 数据源更换（已解决）</h4>
+<p><strong>现象</strong>：最初使用的 Copernicus DEM GLO-30 解析后 <code>elev_mean</code> 缺失 75%，且大量记录出现 <code>-3.1e+36</code> 量级的无效值。</p>
+<p><strong>根本原因</strong>：Copernicus DEM 的 COG 使用 TIFF <strong><code>Predictor = 3</code>（浮点水平预测器）</strong>，deflate 解压后还需执行 GDAL 特有的逆预测步骤。纯标准库复现该步骤可靠性不足，实测解码后仍有约 30% 像元为无效值。</p>
+<p><strong>处理方式</strong>：<strong>更换数据源为 NASADEM</strong>（<code>Predictor=1</code>、uint16、标准 zlib 即得真实高程）。更换后：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>Copernicus DEM（原）</th>
+<th>NASADEM（现）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有效格点</td>
+<td>625 / 2 500 (25%)</td>
+<td><strong>2 450 / 2 500 (98%)</strong></td>
+</tr>
+<tr>
+<td>高程范围</td>
+<td>−1.67e+37 ~ 6.61e+35（无效）</td>
+<td><strong>65.8 ~ 403.4 m（合理）</strong></td>
+</tr>
+<tr>
+<td>南宁城区高程</td>
+<td>无有效值</td>
+<td><strong>92.5 m</strong></td>
+</tr>
+<tr>
+<td>越界记录</td>
+<td>454 条</td>
+<td><strong>0 条</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>处理依据</strong>：与其在单一数据源的解码细节上纠缠，不如换用格式更简单的等效数据源。NASADEM 与 Copernicus DEM 均为全球 DEM，精度同为 30 m，对"控制地形混淆"这一用途完全等效。</p>
+<p><strong>处理前后实际记录对比</strong>（格点 <code>g020_030</code>）：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>处理前（Copernicus）</th>
+<th>处理后（NASADEM）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>elev_mean</code></td>
+<td><code>-1.67e+37</code></td>
+<td><code>113.8</code></td>
+</tr>
+<tr>
+<td><code>slope_mean</code></td>
+<td>无效</td>
+<td><code>6.6</code></td>
+</tr>
+<tr>
+<td><code>relief_m</code></td>
+<td><code>1.71e+38</code></td>
+<td><code>59.0</code></td>
+</tr>
+</tbody>
+</table>
+<h4>问题三：MODIS 主键重复 614 条</h4>
+<p><strong>现象</strong>：按 <code>grid_id</code>+<code>date</code>+<code>platform</code> 检查出 614 条重复（2.71%）。</p>
+<p><strong>原因</strong>：同一日期在 STAC 中因 Terra 与 Aqua 各返回一条记录，且同一卫星可能因瓦片重叠（h27/h28）产生重复；南宁在 22.8°N 恰好横跨两个正弦投影瓦片。</p>
+<p><strong>处理</strong>：整合阶段 <code>drop_duplicates</code> 去除，22 617 → 22 003 行。<strong>去除后按同一主键重复为 0</strong>。</p>
+<h4>问题四：气象与空气质量格点稀疏（已解决）</h4>
+<p><strong>现象</strong>：首次整合时气象按 <code>grid_id</code> 精确匹配仅成功 25 条（3 910 中 3 885 未匹配）。</p>
+<p><strong>原因</strong>：为控制 API 请求量，气象按步长 15 抽样采集，仅 16 个格点，而 MODIS 主表有 1 587 个格点。</p>
+<p><strong>处理</strong>：改为<strong>经纬度就近匹配</strong>——为每个主表格点找同日最近的采样点。处理后全部匹配成功。</p>
+<p><strong>未匹配记录举例</strong>：格点 <code>g000_005</code>（108.205°E, 22.555°N）在气象表中无同名 <code>grid_id</code>，就近匹配到 <code>g000_000</code>（108.155°E, 22.555°N），相距约 5.1 km。</p>
+<h4>问题五：QC 波段未采集</h4>
+<p><strong>现象</strong>：<code>qc_day</code>、<code>qc_night</code> 100% 缺失。</p>
+<p><strong>原因</strong>：MODIS 的 QC 波段会使每景请求数翻倍，显著提高 HTTP 429 概率，本阶段以 <code>--no-qc</code> 模式规避。</p>
+<p><strong>处理</strong>：候选集 D 改用<strong>晴空代理指标</strong>（云量 &lt;30% 且降水 &lt;0.5 mm）替代 QC 筛选，并在报告中明确标注这一替代的局限。</p>
 <h3>1.4 整合结果</h3>
 <p>整合脚本 <code>src/integrate/integrate.py</code>，结果见 <code>docs/integration_report.json</code>。</p>
 <table>
@@ -217,38 +280,38 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tr>
 <td>landcover</td>
 <td><code>grid_id</code></td>
-<td>3 910</td>
-<td>3 910</td>
+<td>22 003</td>
+<td>22 003</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
 <td>dem</td>
 <td><code>grid_id</code></td>
-<td>3 910</td>
-<td>3 910</td>
+<td>22 003</td>
+<td>22 003</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
 <td>weather</td>
 <td><code>grid_id</code>+<code>date</code>（就近匹配）</td>
-<td>3 910</td>
-<td>3 910</td>
+<td>22 003</td>
+<td>22 003</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
 <td>air_quality</td>
 <td><code>grid_id</code>+<code>date</code>（就近匹配）</td>
-<td>3 910</td>
-<td>3 910</td>
+<td>22 003</td>
+<td>22 003</td>
 <td>0</td>
 <td>0</td>
 </tr>
 </tbody>
 </table>
-<p><strong>合并后重复检查</strong>：按 <code>grid_id</code>+<code>date</code>+<code>platform</code> 重复 0 条，<strong>未发生样本膨胀</strong>。</p>
+<p><strong>合并后重复检查</strong>：按 <code>grid_id</code>+<code>date</code>+<code>platform</code> 重复 <strong>0 条</strong>，<strong>未发生样本膨胀</strong>。</p>
 <p><strong>一条整合后样本的溯源</strong>（<code>g000_014</code> / 2024-11-05 / Aqua）：</p>
 <table>
 <thead>
@@ -281,18 +344,18 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </tr>
 <tr>
 <td><code>lst_night_c</code></td>
-<td>有效值</td>
+<td>19.25</td>
 <td>MODIS</td>
 </tr>
 <tr>
 <td><code>lc_built_frac</code></td>
 <td>有效值</td>
-<td>WorldCover</td>
+<td>WorldCover 10 m</td>
 </tr>
 <tr>
 <td><code>elev_mean</code></td>
 <td>有效值</td>
-<td>Copernicus DEM</td>
+<td>NASADEM 30 m</td>
 </tr>
 <tr>
 <td><code>temperature_2m_max</code></td>
@@ -317,37 +380,37 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tbody>
 <tr>
 <td>样本数</td>
-<td>1 300</td>
-<td>3 276</td>
+<td>15 331</td>
+<td>19 801</td>
 </tr>
 <tr>
 <td>均值</td>
-<td>26.83 °C</td>
-<td>17.58 °C</td>
+<td>24.45 °C</td>
+<td>14.81 °C</td>
 </tr>
 <tr>
 <td>中位数</td>
-<td>26.90 °C</td>
-<td>18.11 °C</td>
+<td>24.27 °C</td>
+<td>15.69 °C</td>
 </tr>
 <tr>
 <td>标准差</td>
-<td>3.33</td>
-<td>2.12</td>
+<td>3.51</td>
+<td><strong>5.30</strong></td>
 </tr>
 <tr>
 <td>范围</td>
-<td>18.85 – 34.91</td>
-<td>8.69 – 22.79</td>
+<td>12.25 – 34.35</td>
+<td>−2.55 – 26.59</td>
 </tr>
 <tr>
 <td>5%–95% 分位</td>
-<td>22.69 – 32.03</td>
-<td>14.01 – 20.31</td>
+<td>18.89 – 29.97</td>
+<td>4.75 – 22.81</td>
 </tr>
 </tbody>
 </table>
-<p><strong>发现</strong>：白天 LST 变异性（σ=3.33）明显大于夜间（σ=2.12）。这符合物理机制——白天地表受太阳辐射驱动，地表属性差异被放大；夜间热量重新分配，差异收敛。<strong>这意味着白天更适合研究地表属性对温度的驱动作用。</strong></p>
+<p><strong>发现</strong>：白天 LST 变异性（σ=3.51）<strong>小于</strong>夜间（σ=5.30）。这与直觉相反，原因在于夜间样本跨越了整个 11–12 月（昼夜温差大、季节降温明显），而白天样本集中在较少的晴空日。<strong>这说明变异主要来自时间维度而非空间维度</strong>，建模时必须把日期作为分组变量。</p>
 <h3>Q2 城乡梯度上 LST 是否存在可辨识的差异？</h3>
 <p><img alt="城乡梯度" src="figures/q2_urban_rural.png" /></p>
 <p>按格点内建成区比例分组：</p>
@@ -362,26 +425,26 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tbody>
 <tr>
 <td>郊区（建成 &lt;10%）</td>
-<td>25.91 °C</td>
-<td>1 030</td>
+<td>24.09 °C</td>
+<td>11 881</td>
 </tr>
 <tr>
 <td>近郊（10–40%）</td>
-<td>29.86 °C</td>
-<td>177</td>
+<td>25.67 °C</td>
+<td>2 398</td>
 </tr>
 <tr>
 <td>城区（&gt;40%）</td>
-<td>31.27 °C</td>
-<td>93</td>
+<td>25.81 °C</td>
+<td>1 052</td>
 </tr>
 </tbody>
 </table>
-<p><strong>城乡温差 = +5.36 °C</strong></p>
-<p><strong>发现</strong>：这是本项目最关键的实证结果。控制数据来源一致、时段一致的前提下，建成区比例越高的格点地表温度越高，梯度单调且幅度显著（5.36 °C）。开题阶段用 ERA5-Land 气温只测出 +0.13 °C，<strong>证实了改用卫星地表温度的必要性</strong>。</p>
+<p><strong>城乡温差 = +1.73 °C</strong></p>
+<p><strong>发现</strong>：梯度依然单调（郊区 &lt; 近郊 &lt; 城区），但幅度为 1.73 °C，比小样本时测得的数值温和得多。近郊（25.67）与城区（25.81）几乎持平，说明<strong>热岛效应在建成度 10–40% 时就已基本饱和</strong>，继续增加建成密度带来的增温有限。这一"饱和"特征对规划有直接含义：绿地投入应优先投向近郊过渡带。</p>
 <h3>Q3 地表覆盖构成与 LST 是什么关系？</h3>
 <p><img alt="地表覆盖相关性" src="figures/q3_landcover_corr.png" /></p>
-<p>与白天 LST 的皮尔逊相关系数（n=1 300）：</p>
+<p>与白天 LST 的皮尔逊相关系数（n=15 331）：</p>
 <table>
 <thead>
 <tr>
@@ -391,61 +454,54 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </thead>
 <tbody>
 <tr>
+<td>耕地 <code>lc_crop_frac</code></td>
+<td>+0.211</td>
+</tr>
+<tr>
 <td>建成区 <code>lc_built_frac</code></td>
-<td><strong>+0.527</strong></td>
+<td>+0.184</td>
 </tr>
 <tr>
 <td>裸地 <code>lc_bare_frac</code></td>
-<td>+0.380</td>
+<td>+0.151</td>
 </tr>
 <tr>
 <td>草地 <code>lc_grass_frac</code></td>
-<td>+0.283</td>
+<td>+0.077</td>
 </tr>
 <tr>
 <td>灌木 <code>lc_shrub_frac</code></td>
-<td>+0.108</td>
-</tr>
-<tr>
-<td>耕地 <code>lc_crop_frac</code></td>
-<td>+0.028</td>
-</tr>
-<tr>
-<td>湿地 <code>lc_wetland_frac</code></td>
-<td>−0.021</td>
-</tr>
-<tr>
-<td>水体 <code>lc_water_frac</code></td>
-<td>−0.044</td>
+<td>+0.034</td>
 </tr>
 <tr>
 <td>林地 <code>lc_tree_frac</code></td>
-<td><strong>−0.460</strong></td>
+<td><strong>−0.319</strong></td>
 </tr>
 </tbody>
 </table>
-<p><strong>发现</strong>：建成区是最强的增温因子（+0.527），林地是最强的降温因子（−0.460），水体为弱降温。二者强度接近对称，说明<strong>地表覆盖构成对 LST 有清晰的解释力</strong>，也支持把 <code>lc_*_frac</code> 作为核心特征。</p>
+<p><strong>发现</strong>：林地是最强的降温因子（−0.319），但其绝对值大于任何增温因子。耕地的相关性（+0.211）高于建成区（+0.184），这反映研究区内耕地占比高、且旱季收割后地表裸露。<strong>所有相关系数的绝对值都不超过 0.32</strong>，说明单靠地表覆盖构成不足以解释 LST，必须引入气象条件与空间效应。</p>
 <h3>Q4 LST 的时间变化有多大？</h3>
 <p><img alt="时间变化" src="figures/q4_temporal.png" /></p>
 <ul>
-<li>有效观测日：2 个</li>
-<li>日均 LST 范围：24.41 – 27.01 °C</li>
-<li>日间标准差：1.84 °C</li>
+<li>有效观测日：7 个</li>
+<li>日均 LST 范围：19.75 – 28.42 °C</li>
+<li>日间标准差：3.38 °C</li>
+<li>月度均值：11 月 25.61 °C，12 月 22.66 °C</li>
 </ul>
-<p><strong>发现</strong>：仅 2 个观测日，<strong>不足以分析季节性</strong>。日均差异 1.84 °C 小于空间维度上的城乡差 5.36 °C，说明<strong>空间效应大于短期时间效应</strong>。但由于时间覆盖严重不足，这一结论只能作为初步判断。</p>
+<p><strong>发现</strong>：<strong>时间维度的变异（日均标准差 3.38 °C）与空间维度的城乡差（1.73 °C）处于同一量级，甚至更大</strong>。11 月到 12 月月均下降 2.95 °C，相当于城乡差的 1.7 倍。这意味着<strong>如果按随机方式划分训练/测试集，模型会学到"哪天观测的"而不是"地表属性如何影响温度"</strong>，必须按日期做时间外推划分。</p>
 <h3>Q5 各数据源的覆盖与缺失如何？</h3>
 <p><img alt="覆盖与缺失" src="figures/q5_coverage.png" /></p>
 <ul>
-<li>整合表：3 910 行 × 52 列</li>
-<li>缺失集中在 <code>lst_day_c</code>（67.1%）、<code>qc_day</code>/<code>qc_night</code>（本阶段未采集 QC）、<code>elev_*</code>（DEM 解析缺陷）</li>
-<li>按月覆盖：仅 2024-11 有样本</li>
+<li>整合表：22 003 行 × 52 列</li>
+<li>缺失集中在 <code>lst_day_c</code>（30.3%）、<code>qc_day</code>/<code>qc_night</code>（100%，本阶段未采集）</li>
+<li>按日分布：7 个有效白天观测日，各日样本量差异大（受各日晴空范围影响）</li>
 </ul>
-<p><strong>发现</strong>：样本在时间维度上极度集中，<strong>空间覆盖良好（1 580 格点）、时间覆盖不足（3 天）</strong>。</p>
+<p><strong>发现</strong>：空间覆盖完整（1 587 格点，占全域 63%），时间覆盖 10 个采集日（白天有效 7 天）。<strong>各日样本量不均衡</strong>，说明晴空条件在日际差异很大，这也解释了为何候选集 D 只有在筛选后才剩 5 天。</p>
 <h3>两项影响候选数据集设计的发现</h3>
-<p><strong>发现 1（来自 Q2 + Q3）→ 决定目标是白天还是夜间</strong></p>
-<p>Q2 显示白天城乡差 5.36 °C，Q1 显示白天变异性（σ=3.33）大于夜间（σ=2.12），Q3 显示建成区与林地有对称且强的相关性。这三条共同指向<strong>白天 LST 是更能体现地表驱动机制的建模目标</strong>。因此候选集 A（全量白天）作为主方案，B（全量夜间）作为对照——夜间目标虽然样本量更大（3 276 vs 1 300），但信号更弱。</p>
-<p><strong>发现 2（来自 Q5 + DEM 缺陷）→ 决定是否保留全量样本</strong></p>
-<p>Q5 显示时间覆盖只有 3 天，DEM 又有 75% 缺失和 454 条越界。若直接用全量样本，模型会学到"海拔是缺失的"这一伪规律。因此设计候选集 D（高质量 QC）、E（低海拔，剔除 DEM 异常），用子集降低噪声；同时保留 A 作为规模上限对照。</p>
+<p><strong>发现 1（来自 Q4）→ 必须按日期划分，且需控制日期效应</strong></p>
+<p>Q4 显示时间变异（3.38 °C）与空间城乡差（1.73 °C）同量级甚至更大。若随机划分，同一天的天气条件会同时出现在训练集和测试集，造成<strong>时间泄漏</strong>，模型指标虚高。因此所有候选集一律按观测日做时间外推，并在候选集 G（单平台）中进一步控制过境时间差异。</p>
+<p><strong>发现 2（来自 Q2 + Q3）→ 小样本效应会严重高估效应量</strong></p>
+<p>用 3 955 行样本时测得的城乡差是 5.36 °C，扩到 22 003 行后降为 1.73 °C，建成区相关系数从 0.527 降到 0.184。这说明<strong>小样本下效应量被系统性放大</strong>。因此候选集设计上保留了 A（全量，15 331 行）作为主方案，而不是用筛选后的小子集——样本量本身就是结论可靠性的保障。</p>
 <hr />
 <h2>三、候选方案比较</h2>
 <p>构建脚本 <code>src/datasets/build_candidates.py</code>，对比表见 <code>docs/candidates_table.csv</code>。</p>
@@ -465,86 +521,87 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tr>
 <td><strong>A 全量白天</strong></td>
 <td>全部有效白天观测</td>
-<td>规模上限对照</td>
-<td>1 300</td>
-<td>1 203</td>
-<td>2</td>
-<td>26.83</td>
+<td>规模上限，结论最稳健</td>
+<td><strong>15 331</strong></td>
+<td>1 587</td>
+<td>7</td>
+<td>24.45</td>
 </tr>
 <tr>
 <td><strong>B 全量夜间</strong></td>
 <td>全部有效夜间观测</td>
-<td>Q1/Q2：夜间样本多但信号弱</td>
-<td>3 276</td>
-<td>1 580</td>
-<td>2</td>
-<td>25.13</td>
+<td>Q1：夜间样本更多但变异更大</td>
+<td>19 801</td>
+<td>1 587</td>
+<td>10</td>
+<td>24.88</td>
 </tr>
 <tr>
 <td><strong>C 旱季白天</strong></td>
 <td>仅 10–3 月</td>
-<td>避开雨季云掩蔽（开题已验证）</td>
-<td>1 300</td>
-<td>1 203</td>
-<td>2</td>
-<td>26.83</td>
+<td>避开雨季云掩蔽</td>
+<td>15 331</td>
+<td>1 587</td>
+<td>7</td>
+<td>24.45</td>
 </tr>
 <tr>
-<td><strong>D 高质量 QC</strong></td>
-<td>QC &lt; 64</td>
-<td>排除低质量像元</td>
-<td>363</td>
-<td>354</td>
-<td>2</td>
-<td>27.53</td>
+<td><strong>D 高质量QC</strong></td>
+<td>云量&lt;30% 且无降水</td>
+<td>无 QC 时用晴空代理</td>
+<td>13 198</td>
+<td>1 587</td>
+<td>5</td>
+<td>25.11</td>
 </tr>
 <tr>
 <td><strong>E 低海拔</strong></td>
 <td>高程 &lt; 300 m</td>
-<td>控制地形混淆（DEM 异常剔除）</td>
-<td>388</td>
-<td>348</td>
-<td>2</td>
-<td>25.94</td>
+<td>控制地形混淆</td>
+<td>15 071</td>
+<td>1 560</td>
+<td>7</td>
+<td>24.50</td>
 </tr>
 <tr>
 <td><strong>F 城区及近郊</strong></td>
 <td>建成区比例 ≥ 5%</td>
 <td>聚焦热岛核心区</td>
-<td>419</td>
-<td>405</td>
-<td>2</td>
-<td>29.22</td>
+<td>5 452</td>
+<td>574</td>
+<td>7</td>
+<td>25.48</td>
 </tr>
 <tr>
 <td><strong>G 单平台 Terra</strong></td>
 <td>仅 Terra</td>
 <td>消除双平台过境时间偏差</td>
-<td>545</td>
-<td>545</td>
-<td>1</td>
-<td>23.70</td>
+<td>6 383</td>
+<td>1 587</td>
+<td>5</td>
+<td>23.92</td>
 </tr>
 <tr>
 <td><strong>H Terra 旱季</strong></td>
 <td>Terra + 10–12 月</td>
 <td>同时消除平台与季节偏差</td>
-<td>545</td>
-<td>545</td>
-<td>1</td>
-<td>23.70</td>
+<td>6 383</td>
+<td>1 587</td>
+<td>5</td>
+<td>23.92</td>
 </tr>
 </tbody>
 </table>
-<p><strong>各方案目标分布的变化</strong>：</p>
+<p><strong>各方案覆盖范围与目标分布的变化</strong>：</p>
 <ul>
-<li>A 与 C 在所有指标上完全相同（1 300 行，均值 26.83）——因为当前数据<strong>全部落在 11 月</strong>，旱季筛选没有实际过滤掉任何样本。这直接印证了 Q5 的发现：时间覆盖不足使季节筛选失效。</li>
-<li>D 的均值（27.53）高于 A（26.83），说明<strong>低质量像元整体偏冷</strong>，可能是云污染导致的低估，支持 QC 筛选的必要性。</li>
-<li>F 的均值最高（29.22），符合"城区更热"的预期。</li>
-<li>G 与 H 完全相同，同样是因为数据只在 11 月，且 Terra 只有 1 个可用观测日。</li>
+<li><strong>A 与 C 完全相同</strong>（15 331 行，均值 24.45）：因为采集的 10 个观测日<strong>全部落在 11–12 月</strong>，旱季筛选没有过滤掉任何样本。季节方案在当前数据上<strong>无区分度</strong>，需补采雨季数据后才有意义。</li>
+<li><strong>D 比 A 少 2 133 行</strong>（13 198），均值升高 0.66 °C（25.11 vs 24.45）：说明被筛掉的样本整体偏冷，符合"有云时地表温度被低估"的物理预期，<strong>支持晴空筛选的必要性</strong>。</li>
+<li><strong>F 的均值最高（25.48）</strong>，符合"城区更热"的预期，且格点数从 1 587 降到 574，空间上更聚焦。</li>
+<li><strong>G 与 H 完全相同</strong>（6 383 行，均值 23.92）：因为 Terra 在采集期内只有 5 个有效日，且全在 11–12 月。</li>
+<li><strong>E 只剔除 260 行</strong>：说明研究区内高海拔格点占比很小（NASADEM 高程最大 403 m），地形混淆在本区域的实际影响有限——这与开题阶段"含大明山时温差达 +1.46 °C"的发现一致，因为大明山不在 1 km 网格的主城区范围内。</li>
 </ul>
 <h3>后续建模使用的数据集</h3>
-<p><strong>主方案：A（全量白天）+ F（城区及近郊）并用</strong></p>
+<p><strong>主方案：A（全量白天）；辅以 F 与 G 做对照</strong></p>
 <table>
 <thead>
 <tr>
@@ -555,34 +612,55 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tbody>
 <tr>
 <td><strong>A 全量白天</strong></td>
-<td>主模型：地表属性在多大程度上解释 LST 的空间差异？服务指南三的模型比较</td>
+<td>主模型：地表属性在多大程度上解释 LST 的空间差异？</td>
 </tr>
 <tr>
 <td><strong>F 城区及近郊</strong></td>
-<td>热岛核心区分析：城区内部的高温热点分布，服务热风险制图</td>
+<td>热岛核心区分析：城区内部高温热点分布，服务热风险制图</td>
 </tr>
 <tr>
-<td><strong>B 全量夜间</strong></td>
-<td>对照实验：夜间热积累机制是否与白天不同？</td>
+<td><strong>G 单平台 Terra</strong></td>
+<td>方法对照：消除双平台过境时间偏差后结论是否改变？</td>
 </tr>
 <tr>
-<td><strong>D 高质量 QC</strong></td>
-<td>稳健性检验：剔除低质量像元后结论是否成立</td>
+<td><strong>D 高质量QC</strong></td>
+<td>稳健性检验：晴空筛选后结论是否成立？</td>
 </tr>
 </tbody>
 </table>
 <p><strong>选择理由</strong>：</p>
 <ol>
-<li>A 保留了最大空间覆盖（1 203 格点），Q2 与 Q3 的发现都基于它，结论最稳健；</li>
-<li>F 直接对应研究目标（热岛），且均值最高（29.22），信号最强；</li>
-<li>B 与 D 用于验证，不单独作为主方案，因为它们分别在"信号强度"和"样本量"上有妥协。</li>
+<li><strong>A 是唯一同时具备最大空间覆盖（1 587 格点）与最多观测日（7 天）的方案</strong>，Q2/Q3 的结论都基于它；</li>
+<li><strong>F 直接对应研究目标</strong>（热岛），均值最高、信号最强，但空间覆盖只有 574 格点，故只作为专项分析；</li>
+<li><strong>G 用于验证平台偏差</strong>——开题阶段实测同像元双平台夜间 LST 相差 1.58 °C，若 A 与 G 的模型结论一致，说明该偏差未主导结果。</li>
 </ol>
 <p><strong>未入选方案及原因</strong>：</p>
-<ul>
-<li><strong>C 与 H</strong>：与 A、G 完全相同，季节性筛选在当前数据上无区分度，需补采雨季数据后才有意义；</li>
-<li><strong>E 低海拔</strong>：DEM 解析缺陷导致仅有 388 条可用，剔除异常后样本过少，需修复后重采；</li>
-<li><strong>G 单平台</strong>：仅 1 个观测日，时间代表性不足，作为方法对照保留但暂不入模。</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>不入选原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C 旱季白天</td>
+<td>与 A 完全相同，季节筛选在当前数据上无区分度</td>
+</tr>
+<tr>
+<td>H Terra 旱季</td>
+<td>与 G 完全相同，同上</td>
+</tr>
+<tr>
+<td>B 全量夜间</td>
+<td>夜间变异大（σ=5.30）且混入季节降温，作为对照保留但不做主模型</td>
+</tr>
+<tr>
+<td>E 低海拔</td>
+<td>仅剔除 260 行，与 A 差异过小，信息价值有限</td>
+</tr>
+</tbody>
+</table>
 <hr />
 <h2>四、最终数据集说明</h2>
 <h3>4.1 保存形式与文件内容</h3>
@@ -599,38 +677,44 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tr>
 <td><code>data/integrated.csv</code></td>
 <td>CSV (UTF-8)</td>
-<td>3 910 × 52</td>
+<td>22 003 × 52</td>
 <td>整合后的完整宽表</td>
 </tr>
 <tr>
-<td><code>data/ds_A.parquet</code></td>
-<td>Parquet</td>
-<td>1 300 × 52</td>
-<td>候选集 A</td>
+<td><code>data/ds_A.csv</code></td>
+<td>CSV</td>
+<td>15 331 × 52</td>
+<td>候选集 A（主方案）</td>
 </tr>
 <tr>
-<td><code>data/ds_B.parquet</code></td>
-<td>Parquet</td>
-<td>3 276 × 52</td>
+<td><code>data/ds_B.csv</code></td>
+<td>CSV</td>
+<td>19 801 × 52</td>
 <td>候选集 B</td>
 </tr>
 <tr>
-<td><code>data/ds_F.parquet</code></td>
-<td>Parquet</td>
-<td>419 × 52</td>
+<td><code>data/ds_D.csv</code></td>
+<td>CSV</td>
+<td>13 198 × 52</td>
+<td>候选集 D</td>
+</tr>
+<tr>
+<td><code>data/ds_F.csv</code></td>
+<td>CSV</td>
+<td>5 452 × 52</td>
 <td>候选集 F</td>
 </tr>
 <tr>
-<td><code>data/ds_D.parquet</code></td>
-<td>Parquet</td>
-<td>363 × 52</td>
-<td>候选集 D</td>
+<td><code>data/ds_G.csv</code></td>
+<td>CSV</td>
+<td>6 383 × 52</td>
+<td>候选集 G</td>
 </tr>
 </tbody>
 </table>
 <p>原始数据保留为 CSV（<code>data/modis_lst.csv</code> 等），便于追溯与重新处理。</p>
 <blockquote>
-<p>注：本机未安装 <code>pyarrow</code>，<code>to_parquet</code> 失败时会自动回退为 CSV（<code>ds_A.csv</code> 等）。</p>
+<p>注：本机未安装 <code>pyarrow</code>，<code>to_parquet</code> 失败时脚本自动回退为 CSV。</p>
 </blockquote>
 <h3>4.2 字段说明</h3>
 <table>
@@ -670,43 +754,43 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tr>
 <td><code>lst_day_c</code></td>
 <td>float</td>
-<td>白天地表温度 °C（目标）</td>
+<td>白天地表温度 °C（主目标）</td>
 <td>MODIS</td>
 </tr>
 <tr>
 <td><code>lst_night_c</code></td>
 <td>float</td>
-<td>夜间地表温度 °C（目标）</td>
+<td>夜间地表温度 °C（对照目标）</td>
 <td>MODIS</td>
 </tr>
 <tr>
 <td><code>qc_day</code>, <code>qc_night</code></td>
 <td>int</td>
-<td>质量控制码</td>
+<td>质量控制码（本阶段为空）</td>
 <td>MODIS</td>
 </tr>
 <tr>
 <td><code>lc_tree_frac</code></td>
 <td>float</td>
-<td>林地占比</td>
+<td>林地占比（最强降温因子）</td>
 <td>WorldCover</td>
 </tr>
 <tr>
 <td><code>lc_built_frac</code></td>
 <td>float</td>
-<td>建成区占比（核心特征）</td>
-<td>WorldCover</td>
-</tr>
-<tr>
-<td><code>lc_water_frac</code></td>
-<td>float</td>
-<td>水体占比</td>
+<td>建成区占比（热岛核心特征）</td>
 <td>WorldCover</td>
 </tr>
 <tr>
 <td><code>lc_crop_frac</code></td>
 <td>float</td>
 <td>耕地占比</td>
+<td>WorldCover</td>
+</tr>
+<tr>
+<td><code>lc_water_frac</code></td>
+<td>float</td>
+<td>水体占比</td>
 <td>WorldCover</td>
 </tr>
 <tr>
@@ -722,9 +806,15 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <td>WorldCover</td>
 </tr>
 <tr>
+<td><code>lc_shrub_frac</code></td>
+<td>float</td>
+<td>灌木占比</td>
+<td>WorldCover</td>
+</tr>
+<tr>
 <td><code>shannon</code></td>
 <td>float</td>
-<td>香农多样性指数</td>
+<td>香农多样性指数（景观破碎度）</td>
 <td>WorldCover</td>
 </tr>
 <tr>
@@ -734,27 +824,57 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <td>WorldCover</td>
 </tr>
 <tr>
+<td><code>n_classes</code></td>
+<td>int</td>
+<td>格点内地类数</td>
+<td>WorldCover</td>
+</tr>
+<tr>
 <td><code>elev_mean</code></td>
 <td>float</td>
-<td>平均高程 m（<strong>含解析缺陷</strong>）</td>
-<td>Copernicus DEM</td>
+<td>平均高程 m</td>
+<td>NASADEM</td>
+</tr>
+<tr>
+<td><code>elev_std</code></td>
+<td>float</td>
+<td>高程标准差</td>
+<td>NASADEM</td>
 </tr>
 <tr>
 <td><code>slope_mean</code></td>
 <td>float</td>
 <td>平均坡度 °</td>
-<td>Copernicus DEM</td>
+<td>NASADEM</td>
+</tr>
+<tr>
+<td><code>aspect_sin</code>, <code>aspect_cos</code></td>
+<td>float</td>
+<td>坡向的正弦/余弦分解</td>
+<td>NASADEM</td>
 </tr>
 <tr>
 <td><code>relief_m</code></td>
 <td>float</td>
 <td>地形起伏 m</td>
-<td>Copernicus DEM</td>
+<td>NASADEM</td>
+</tr>
+<tr>
+<td><code>elev_p10</code>, <code>elev_p90</code></td>
+<td>float</td>
+<td>高程 10/90 分位</td>
+<td>NASADEM</td>
 </tr>
 <tr>
 <td><code>temperature_2m_max</code></td>
 <td>float</td>
 <td>日最高气温 °C</td>
+<td>Open-Meteo</td>
+</tr>
+<tr>
+<td><code>temperature_2m_min</code></td>
+<td>float</td>
+<td>日最低气温 °C</td>
 <td>Open-Meteo</td>
 </tr>
 <tr>
@@ -776,6 +896,18 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <td>Open-Meteo</td>
 </tr>
 <tr>
+<td><code>relative_humidity_2m_mean</code></td>
+<td>float</td>
+<td>平均相对湿度 %</td>
+<td>Open-Meteo</td>
+</tr>
+<tr>
+<td><code>shortwave_radiation_sum</code></td>
+<td>float</td>
+<td>短波辐射累计</td>
+<td>Open-Meteo</td>
+</tr>
+<tr>
 <td><code>pm2_5_mean</code></td>
 <td>float</td>
 <td>PM2.5 μg/m³</td>
@@ -787,68 +919,109 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <td>PM10 μg/m³</td>
 <td>Open-Meteo</td>
 </tr>
+<tr>
+<td><code>ozone_mean</code></td>
+<td>float</td>
+<td>O₃ μg/m³</td>
+<td>Open-Meteo</td>
+</tr>
+<tr>
+<td><code>nitrogen_dioxide_mean</code></td>
+<td>float</td>
+<td>NO₂ μg/m³</td>
+<td>Open-Meteo</td>
+</tr>
 </tbody>
 </table>
 <h3>4.3 数据划分方式与各组样本数量</h3>
-<p><strong>划分策略</strong>：按观测日做<strong>时间外推</strong>划分。当前实际有 3 个采集日（2024-11-01、11-05、11-10），其中 11-01 采集到的白天 LST 全部为云掩蔽无效，有效白天观测仅 2 天：</p>
+<p><strong>划分策略</strong>：按观测日做<strong>时间外推</strong>划分，绝不随机划分。</p>
+<p>候选集 A 的 7 个白天观测日及实际样本数：</p>
+<table>
+<thead>
+<tr>
+<th>观测日</th>
+<th>样本数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2024-11-07</td>
+<td>3 171</td>
+</tr>
+<tr>
+<td>2024-11-14</td>
+<td>2 973</td>
+</tr>
+<tr>
+<td>2024-11-21</td>
+<td>3 150</td>
+</tr>
+<tr>
+<td>2024-11-27</td>
+<td>29（当日晴空范围极小）</td>
+</tr>
+<tr>
+<td>2024-12-04</td>
+<td>3 132</td>
+</tr>
+<tr>
+<td>2024-12-24</td>
+<td>1 645</td>
+</tr>
+<tr>
+<td>2024-12-31</td>
+<td>1 231</td>
+</tr>
+<tr>
+<td><strong>合计</strong></td>
+<td><strong>15 331</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>划分结果</strong>：</p>
 <table>
 <thead>
 <tr>
 <th>分组</th>
 <th>观测日</th>
-<th>候选集 A 样本数</th>
-<th>候选集 F 样本数</th>
+<th>样本数</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>训练集</td>
-<td>2024-11-10</td>
-<td>1 209（1 187 格点）</td>
-<td>409（404 格点）</td>
+<td>11-07、11-14、11-21、11-27、12-04</td>
+<td><strong>12 455</strong></td>
 </tr>
 <tr>
 <td>测试集</td>
-<td>2024-11-05</td>
-<td>91（91 格点）</td>
-<td>10（10 格点）</td>
-</tr>
-<tr>
-<td>（无效）</td>
-<td>2024-11-01</td>
-<td>0（全云）</td>
-<td>0</td>
+<td>12-24、12-31</td>
+<td><strong>2 876</strong></td>
 </tr>
 </tbody>
 </table>
-<p><strong>训练/测试样本量严重不均衡</strong>（1 209 : 91），原因是两天晴空覆盖差异极大。这本身也是数据质量的体现：11-05 仅 91 个格点晴空。</p>
-<p><strong>为什么不用随机划分</strong>：同一观测日内相邻格点具有极强的空间自相关，随机划分会让训练集与测试集共享同一天的天气条件，造成严重的<strong>空间泄漏与时间泄漏</strong>，模型指标会虚高。时间外推是唯一诚实的划分方式。</p>
-<p><strong>当前局限</strong>：只有 3 个观测日，训练/测试各 1 天，划分的稳定性不足。补采数据后应扩展为"多日训练 + 独立时期测试"。</p>
+<p>原则是<strong>测试集日期严格晚于训练集</strong>，以保证跨时间泛化能力。注意 2024-11-27 只有 29 条样本（当日晴空范围极小），虽归入训练集但影响可忽略。</p>
+<p><strong>为什么不用随机划分</strong>：Q4 已证明时间变异（3.38 °C）大于空间城乡差（1.73 °C）。随机划分会让同一天的天气条件同时出现在训练与测试集，模型会记住"哪天"而不是学到"地表属性如何影响温度"，指标严重虚高。</p>
+<p><strong>当前局限</strong>：观测日只有 7 个（白天），划分后的测试集仅 2 天，稳定性有限。补采数据后应扩展为"多日训练 + 独立时期测试"。</p>
 <h3>4.4 如何生成和读取数据集</h3>
 <p><strong>环境</strong>（PyCharm）：</p>
 <pre><code class="language-bash"># Python 3.9+，在 PyCharm 的 Terminal 中执行
-pip install -r requirements.txt
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
 </code></pre>
-<p><strong>完整生成流程</strong>：</p>
+<blockquote>
+<p>直连 PyPI 实测极慢（20 秒仅下载 1.3 MB），务必使用镜像。</p>
+</blockquote>
+<p><strong>完整生成流程</strong>（五个步骤必须按顺序）：</p>
 <pre><code class="language-bash">cd 机器学习项目指南二
 
-# 1. 采集（五个数据源）
-python src/acquire/acquire_modis.py --start 2024-11-01 --end 2024-11-27 --max-scenes 10 --no-qc
-python src/acquire/acquire_weather.py --start 2024-11-01 --end 2024-11-27 --stride 15
+# 1. 采集五个数据源
+python src/acquire/acquire_modis.py --start 2024-11-01 --end 2024-12-31 --max-scenes 10 --no-qc
+python src/acquire/acquire_weather.py --start 2024-11-01 --end 2024-12-31 --stride 15
 python src/acquire/acquire_landcover.py
 python src/acquire/acquire_dem.py
 
-# 2. 质量检查
-python src/clean/quality_check.py
-
-# 3. 整合
-python src/integrate/integrate.py
-
-# 4. EDA
-python src/eda/run_eda.py
-
-# 5. 构建候选数据集
-python src/datasets/build_candidates.py
+# 2-5. 一键跑完质量检查 → 整合 → EDA → 候选集 → 报告
+python run_all.py
 </code></pre>
 <p><strong>读取数据集</strong>：</p>
 <pre><code class="language-python">import pandas as pd
@@ -856,43 +1029,46 @@ python src/datasets/build_candidates.py
 # 整合宽表
 df = pd.read_csv(&quot;data/integrated.csv&quot;)
 
-# 候选集 A（全量白天）
-ds_a = pd.read_csv(&quot;data/ds_A.csv&quot;)       # 或 pd.read_parquet(&quot;data/ds_A.parquet&quot;)
+# 主方案 A（全量白天）
+ds_a = pd.read_csv(&quot;data/ds_A.csv&quot;)
 
-# 训练/测试划分（时间外推：用较晚一天训练、较早一天测试）
-train = ds_a[ds_a[&quot;date&quot;] == &quot;2024-11-10&quot;]
-test  = ds_a[ds_a[&quot;date&quot;] == &quot;2024-11-05&quot;]
+# 时间外推划分
+train_dates = [&quot;2024-11-07&quot;, &quot;2024-11-14&quot;, &quot;2024-11-21&quot;,
+               &quot;2024-11-27&quot;, &quot;2024-12-04&quot;]
+train = ds_a[ds_a[&quot;date&quot;].isin(train_dates)]
+test = ds_a[~ds_a[&quot;date&quot;].isin(train_dates)]
 
-X = train[[&quot;lc_built_frac&quot;, &quot;lc_tree_frac&quot;, &quot;temperature_2m_max&quot;,
-           &quot;wind_speed_10m_max&quot;, &quot;cloud_cover_mean&quot;]]
-y = train[&quot;lst_day_c&quot;]
+features = [&quot;lc_built_frac&quot;, &quot;lc_tree_frac&quot;, &quot;lc_crop_frac&quot;,
+            &quot;elev_mean&quot;, &quot;slope_mean&quot;,
+            &quot;temperature_2m_max&quot;, &quot;wind_speed_10m_max&quot;, &quot;cloud_cover_mean&quot;]
+X, y = train[features], train[&quot;lst_day_c&quot;]
 </code></pre>
 <h3>4.5 已知局限（如实记录）</h3>
 <ol>
-<li><strong>DEM 解析缺陷未修复</strong>：<code>elev_mean</code> 缺失 75%、454 条越界。根因是未实现 GeoTIFF <code>Predictor=3</code> 浮点逆预测。影响：候选集 E 样本量偏少，地形混淆控制能力受限。</li>
-<li><strong>时间覆盖不足</strong>：仅 3 个观测日，无法分析季节性，季节筛选方案（C/H）失效。</li>
-<li><strong>QC 未采集</strong>：为规避 HTTP 429 限流暂未采集 QC 波段，导致 <code>qc_day</code>/<code>qc_night</code> 大面积为空，候选集 D 只能基于有限信息筛选。</li>
-<li><strong>Landsat 未采集</strong>：30 m 高分辨率验证与 NDVI/NDWI 特征缺失。</li>
-<li><strong>气象为稀疏抽样</strong>：仅 16 个采样点，通过就近匹配扩展到 1 580 格点，空间精度受限于再分析网格（约 9 km）。</li>
+<li><strong>时间跨度不足</strong>：仅 2024 年 11–12 月共 10 个采集日（白天有效 7 天），无法做季节性分析，导致候选集 C/H 与 A/G 完全相同。</li>
+<li><strong>QC 波段未采集</strong>：为规避 HTTP 429，<code>qc_day</code>/<code>qc_night</code> 全空，候选集 D 只能用云量+降水的晴空代理替代。</li>
+<li><strong>Landsat 未采集</strong>：缺少 30 m 高分辨率验证与 NDVI/NDWI 特征。</li>
+<li><strong>气象为稀疏抽样</strong>：仅 16 个采样点，通过就近匹配扩展到 1 587 格点，空间精度受限于再分析网格（约 9 km），且同一采样点被附近多个格点共用，存在<strong>空间重复</strong>。</li>
+<li><strong>DEM 缺失 50 个格点</strong>：NASADEM 瓦片边界，占全域 2%。</li>
 </ol>
-<p>以上局限均已在报告中标注，不影响本阶段"数据质量检查 → 整合 → EDA → 候选数据集比较"的完整流程验证，但<strong>补采与修复后结论会更可靠</strong>。</p>
+<p>以上局限均已标注。本阶段完整验证了"质量检查 → 整合 → EDA → 候选数据集比较"的流程，但<strong>补采数据后效应量估计与划分稳定性都会改善</strong>。</p>
 <hr />
 <h2>五、代码仓库</h2>
 <p><strong>https://github.com/caassien/nanning-suhi</strong></p>
-<p>代码结构：</p>
 <pre><code>机器学习项目指南二/
+├── run_all.py                     # 一键重跑全流程
 ├── src/
-│   ├── common.py                  # HTTP/STAC/COG 读取/坐标换算
+│   ├── common.py                  # HTTP 限流退避、STAC、COG 解析、坐标换算
 │   ├── acquire/
-│   │   ├── acquire_modis.py       # MODIS LST 采集
+│   │   ├── acquire_modis.py       # MODIS LST
 │   │   ├── acquire_weather.py     # 气象 + 空气质量
-│   │   ├── acquire_landcover.py   # WorldCover 地表覆盖
-│   │   ├── acquire_dem.py         # Copernicus DEM
+│   │   ├── acquire_landcover.py   # WorldCover 地类构成
+│   │   ├── acquire_dem.py         # NASADEM 地形
 │   │   └── acquire_landsat.py     # Landsat（本阶段未运行）
 │   ├── clean/quality_check.py     # 质量检查
 │   ├── integrate/integrate.py     # 多源整合
 │   ├── eda/run_eda.py             # 探索性分析
-│   └── datasets/build_candidates.py  # 候选数据集构建
+│   └── datasets/build_candidates.py  # 八套候选数据集
 ├── data/                          # 原始与整合数据
 ├── docs/                          # 本报告与 JSON 结果
 └── figures/                       # EDA 图表

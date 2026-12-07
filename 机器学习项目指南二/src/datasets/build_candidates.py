@@ -83,13 +83,27 @@ def main():
     candidates["C_旱季白天"] = (c, "仅旱季月份(10-3月)，白天 LST",
                                 "EDA 发现雨季云掩蔽导致样本极度不均，旱季更均衡")
 
-    # ---- D: 高置信度样本（有 QC 且质量好）----
+    # ---- D: 高质量样本（无 QC 波段时改用晴空代理指标）----
+    # 本阶段为规避 HTTP 429 未采集 MODIS QC 波段，qc_day 整列为空，
+    # 无法用 QC 筛选。改用"云量低 + 降水少"作为晴空代理。
     d = df.dropna(subset=["lst_day_c"]).copy()
     if "qc_day" in d.columns:
         qc = pd.to_numeric(d["qc_day"], errors="coerce")
-        d = d[qc.notna() & (qc < 64)]  # MODIS QC: 值越小质量越高
-    candidates["D_高质量QC"] = (d, "QC<64 的高置信度样本，白天 LST",
-                                "排除低质量像元，降低云污染与算法失效影响")
+        d = d[qc.notna() & (qc < 64)]
+    if len(d) == 0:
+        d = df.dropna(subset=["lst_day_c"]).copy()
+        if "cloud_cover_mean" in d.columns:
+            cloud = pd.to_numeric(d["cloud_cover_mean"], errors="coerce")
+            d = d[cloud.notna() & (cloud < 30)]
+        if "precipitation_sum" in d.columns:
+            rain = pd.to_numeric(d["precipitation_sum"], errors="coerce")
+            d = d[rain.notna() & (rain < 0.5)]
+        note = "晴空代理：云量<30% 且无降水（QC 波段未采集）"
+        basis = "无 QC 时用云量与降水近似筛选晴空样本，减少云污染"
+    else:
+        note = "QC<64 的高置信度样本，白天 LST"
+        basis = "排除低质量像元，降低云污染与算法失效影响"
+    candidates["D_高质量QC"] = (d, note, basis)
 
     # ---- E: 低海拔子集（控制高程混淆）----
     e = df.dropna(subset=["lst_day_c"]).copy()

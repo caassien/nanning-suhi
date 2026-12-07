@@ -1,7 +1,7 @@
 [
   {
     "source": "modis_lst",
-    "rows": 3955,
+    "rows": 22617,
     "columns": 10,
     "fields": [
       "grid_id",
@@ -17,16 +17,20 @@
     ],
     "missing": {
       "lst_day_c": {
-        "count": 2655,
-        "pct": 67.13
+        "count": 6852,
+        "pct": 30.3
       },
       "lst_night_c": {
-        "count": 634,
-        "pct": 16.03
+        "count": 2264,
+        "pct": 10.01
+      },
+      "qc_day": {
+        "count": 22617,
+        "pct": 100.0
       },
       "qc_night": {
-        "count": 1596,
-        "pct": 40.35
+        "count": 22617,
+        "pct": 100.0
       }
     },
     "duplicates": {
@@ -35,8 +39,8 @@
         "date",
         "platform"
       ],
-      "count": 45,
-      "pct": 1.14
+      "count": 614,
+      "pct": 2.71
     },
     "out_of_range": {
       "lst_day_c": {
@@ -78,27 +82,27 @@
     },
     "stats": {
       "lst_day_c": {
-        "min": 18.85,
-        "max": 34.91,
-        "mean": 26.831,
-        "missing": 2655
+        "min": 12.25,
+        "max": 34.35,
+        "mean": 24.448,
+        "missing": 6852
       },
       "lst_night_c": {
-        "min": 8.69,
-        "max": 22.79,
-        "mean": 17.583,
-        "missing": 634
+        "min": -2.55,
+        "max": 26.59,
+        "mean": 14.826,
+        "missing": 2264
       },
       "lon": {
         "min": 108.155,
         "max": 108.645,
-        "mean": 108.458,
+        "mean": 108.471,
         "missing": 0
       },
       "lat": {
         "min": 22.555,
         "max": 23.045,
-        "mean": 22.753,
+        "mean": 22.747,
         "missing": 0
       }
     }
@@ -352,7 +356,7 @@
   },
   {
     "source": "dem",
-    "rows": 2500,
+    "rows": 2450,
     "columns": 12,
     "fields": [
       "grid_id",
@@ -368,40 +372,7 @@
       "elev_p10",
       "elev_p90"
     ],
-    "missing": {
-      "elev_mean": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "elev_std": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "slope_mean": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "aspect_sin": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "aspect_cos": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "relief_m": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "elev_p10": {
-        "count": 1875,
-        "pct": 75.0
-      },
-      "elev_p90": {
-        "count": 1875,
-        "pct": 75.0
-      }
-    },
+    "missing": {},
     "duplicates": {
       "key": [
         "grid_id"
@@ -416,8 +387,8 @@
           2000
         ],
         "desc": "高程 m",
-        "count": 454,
-        "pct": 18.16
+        "count": 0,
+        "pct": 0.0
       },
       "slope_mean": {
         "range": [
@@ -425,22 +396,22 @@
           60
         ],
         "desc": "坡度 度",
-        "count": 7,
-        "pct": 0.28
+        "count": 0,
+        "pct": 0.0
       }
     },
     "stats": {
       "elev_mean": {
-        "min": -1.67043071887409e+37,
-        "max": 6.606822300878097e+35,
-        "mean": -3.127092776920582e+36,
-        "missing": 1875
+        "min": 65.798,
+        "max": 403.446,
+        "mean": 130.376,
+        "missing": 0
       },
       "slope_mean": {
-        "min": 0.0,
-        "max": 82.849,
-        "mean": 6.854,
-        "missing": 1875
+        "min": 0.362,
+        "max": 27.414,
+        "mean": 8.576,
+        "missing": 0
       }
     }
   }
