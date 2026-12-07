@@ -1,0 +1,12 @@
+# 本阶段（指南二）依赖
+# 安装建议用国内镜像：pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+numpy>=1.24
+pandas>=2.0
+matplotlib>=3.7
+
+# 报告导出（export_report.py 需要）
+markdown>=3.5
+python-docx>=1.1
+
+# 可选：Parquet 读写。未安装时脚本会自动回退为 CSV
+# pyarrow>=14.0

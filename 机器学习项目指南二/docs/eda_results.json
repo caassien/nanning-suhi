@@ -1,0 +1,77 @@
+{
+  "Q1_lst_distribution": {
+    "lst_day_c": {
+      "n": 1300,
+      "mean": 26.83,
+      "median": 26.9,
+      "std": 3.33,
+      "min": 18.85,
+      "max": 34.91,
+      "q05": 22.69,
+      "q95": 32.03
+    },
+    "lst_night_c": {
+      "n": 3276,
+      "mean": 17.58,
+      "median": 18.11,
+      "std": 2.12,
+      "min": 8.69,
+      "max": 22.79,
+      "q05": 14.01,
+      "q95": 20.31
+    }
+  },
+  "Q2_urban_rural": {
+    "郊区(建成<10%)": {
+      "mean_lst": 25.91,
+      "n": 1030
+    },
+    "近郊(10-40%)": {
+      "mean_lst": 29.86,
+      "n": 177
+    },
+    "城区(>40%)": {
+      "mean_lst": 31.27,
+      "n": 93
+    },
+    "urban_minus_rural": 5.36
+  },
+  "Q3_landcover_relation": {
+    "correlations": {
+      "lc_tree_frac": -0.46,
+      "lc_water_frac": -0.044,
+      "lc_wetland_frac": -0.021,
+      "lc_crop_frac": 0.028,
+      "lc_shrub_frac": 0.108,
+      "lc_grass_frac": 0.283,
+      "lc_bare_frac": 0.38,
+      "lc_built_frac": 0.527
+    },
+    "n": 1300
+  },
+  "Q4_temporal": {
+    "n_dates": 2,
+    "daily_mean_range": [
+      24.41,
+      27.01
+    ],
+    "daily_mean_std": 1.84
+  },
+  "Q5_coverage": {
+    "rows": 3910,
+    "columns": 52,
+    "top_missing": {
+      "elev_mean": 71.2,
+      "elev_std": 71.2,
+      "slope_mean": 71.2,
+      "aspect_sin": 71.2,
+      "aspect_cos": 71.2,
+      "relief_m": 71.2,
+      "elev_p10": 71.2,
+      "elev_p90": 71.2,
+      "lst_day_c": 66.75,
+      "qc_night": 40.82,
+      "lst_night_c": 16.21
+    }
+  }
+}

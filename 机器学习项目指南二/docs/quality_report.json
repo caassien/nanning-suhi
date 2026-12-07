@@ -1,0 +1,447 @@
+[
+  {
+    "source": "modis_lst",
+    "rows": 3955,
+    "columns": 10,
+    "fields": [
+      "grid_id",
+      "lon",
+      "lat",
+      "date",
+      "platform",
+      "lst_day_c",
+      "lst_night_c",
+      "qc_day",
+      "qc_night",
+      "tile"
+    ],
+    "missing": {
+      "lst_day_c": {
+        "count": 2655,
+        "pct": 67.13
+      },
+      "lst_night_c": {
+        "count": 634,
+        "pct": 16.03
+      },
+      "qc_night": {
+        "count": 1596,
+        "pct": 40.35
+      }
+    },
+    "duplicates": {
+      "key": [
+        "grid_id",
+        "date",
+        "platform"
+      ],
+      "count": 45,
+      "pct": 1.14
+    },
+    "out_of_range": {
+      "lst_day_c": {
+        "range": [
+          -20,
+          70
+        ],
+        "desc": "白天地表温度，中国境内合理区间",
+        "count": 0,
+        "pct": 0.0
+      },
+      "lst_night_c": {
+        "range": [
+          -30,
+          45
+        ],
+        "desc": "夜间地表温度",
+        "count": 0,
+        "pct": 0.0
+      },
+      "lon": {
+        "range": [
+          108.0,
+          109.0
+        ],
+        "desc": "研究区经度",
+        "count": 0,
+        "pct": 0.0
+      },
+      "lat": {
+        "range": [
+          22.4,
+          23.2
+        ],
+        "desc": "研究区纬度",
+        "count": 0,
+        "pct": 0.0
+      }
+    },
+    "stats": {
+      "lst_day_c": {
+        "min": 18.85,
+        "max": 34.91,
+        "mean": 26.831,
+        "missing": 2655
+      },
+      "lst_night_c": {
+        "min": 8.69,
+        "max": 22.79,
+        "mean": 17.583,
+        "missing": 634
+      },
+      "lon": {
+        "min": 108.155,
+        "max": 108.645,
+        "mean": 108.458,
+        "missing": 0
+      },
+      "lat": {
+        "min": 22.555,
+        "max": 23.045,
+        "mean": 22.753,
+        "missing": 0
+      }
+    }
+  },
+  {
+    "source": "weather",
+    "rows": 976,
+    "columns": 14,
+    "fields": [
+      "grid_id",
+      "lon",
+      "lat",
+      "date",
+      "elevation_m",
+      "temperature_2m_max",
+      "temperature_2m_min",
+      "temperature_2m_mean",
+      "wind_speed_10m_max",
+      "wind_speed_10m_mean",
+      "cloud_cover_mean",
+      "precipitation_sum",
+      "relative_humidity_2m_mean",
+      "shortwave_radiation_sum"
+    ],
+    "missing": {},
+    "duplicates": {
+      "key": [
+        "grid_id",
+        "date"
+      ],
+      "count": 0,
+      "pct": 0.0
+    },
+    "out_of_range": {
+      "temperature_2m_max": {
+        "range": [
+          -10,
+          50
+        ],
+        "desc": "日最高气温",
+        "count": 0,
+        "pct": 0.0
+      },
+      "temperature_2m_min": {
+        "range": [
+          -20,
+          40
+        ],
+        "desc": "日最低气温",
+        "count": 0,
+        "pct": 0.0
+      },
+      "wind_speed_10m_max": {
+        "range": [
+          0,
+          60
+        ],
+        "desc": "日最大风速 m/s",
+        "count": 0,
+        "pct": 0.0
+      },
+      "cloud_cover_mean": {
+        "range": [
+          0,
+          100
+        ],
+        "desc": "云量百分比",
+        "count": 0,
+        "pct": 0.0
+      },
+      "precipitation_sum": {
+        "range": [
+          0,
+          500
+        ],
+        "desc": "日降水量 mm",
+        "count": 0,
+        "pct": 0.0
+      },
+      "relative_humidity_2m_mean": {
+        "range": [
+          0,
+          100
+        ],
+        "desc": "相对湿度 %",
+        "count": 0,
+        "pct": 0.0
+      }
+    },
+    "stats": {
+      "temperature_2m_max": {
+        "min": 12.3,
+        "max": 33.1,
+        "mean": 22.479,
+        "missing": 0
+      },
+      "temperature_2m_min": {
+        "min": 6.1,
+        "max": 22.4,
+        "mean": 13.833,
+        "missing": 0
+      },
+      "wind_speed_10m_max": {
+        "min": 5.2,
+        "max": 34.9,
+        "mean": 14.365,
+        "missing": 0
+      },
+      "cloud_cover_mean": {
+        "min": 0.0,
+        "max": 100.0,
+        "mean": 43.758,
+        "missing": 0
+      },
+      "precipitation_sum": {
+        "min": 0.0,
+        "max": 14.4,
+        "mean": 0.276,
+        "missing": 0
+      },
+      "relative_humidity_2m_mean": {
+        "min": 31.0,
+        "max": 84.0,
+        "mean": 60.436,
+        "missing": 0
+      }
+    }
+  },
+  {
+    "source": "air_quality",
+    "rows": 976,
+    "columns": 8,
+    "fields": [
+      "grid_id",
+      "lon",
+      "lat",
+      "date",
+      "pm2_5_mean",
+      "pm10_mean",
+      "ozone_mean",
+      "nitrogen_dioxide_mean"
+    ],
+    "missing": {},
+    "duplicates": {
+      "key": [
+        "grid_id",
+        "date"
+      ],
+      "count": 0,
+      "pct": 0.0
+    },
+    "out_of_range": {
+      "pm2_5_mean": {
+        "range": [
+          0,
+          1000
+        ],
+        "desc": "PM2.5 μg/m³",
+        "count": 0,
+        "pct": 0.0
+      },
+      "pm10_mean": {
+        "range": [
+          0,
+          1500
+        ],
+        "desc": "PM10 μg/m³",
+        "count": 0,
+        "pct": 0.0
+      },
+      "ozone_mean": {
+        "range": [
+          0,
+          500
+        ],
+        "desc": "O₃ μg/m³",
+        "count": 0,
+        "pct": 0.0
+      },
+      "nitrogen_dioxide_mean": {
+        "range": [
+          0,
+          500
+        ],
+        "desc": "NO₂ μg/m³",
+        "count": 0,
+        "pct": 0.0
+      }
+    },
+    "stats": {
+      "pm2_5_mean": {
+        "min": 8.962,
+        "max": 85.612,
+        "mean": 35.727,
+        "missing": 0
+      },
+      "pm10_mean": {
+        "min": 9.037,
+        "max": 86.279,
+        "mean": 39.074,
+        "missing": 0
+      },
+      "ozone_mean": {
+        "min": 28.0,
+        "max": 104.958,
+        "mean": 73.826,
+        "missing": 0
+      },
+      "nitrogen_dioxide_mean": {
+        "min": 3.613,
+        "max": 37.271,
+        "mean": 13.057,
+        "missing": 0
+      }
+    }
+  },
+  {
+    "source": "landcover",
+    "rows": 2500,
+    "columns": 18,
+    "fields": [
+      "grid_id",
+      "lon",
+      "lat",
+      "valid_px",
+      "lc_tree_frac",
+      "lc_shrub_frac",
+      "lc_grass_frac",
+      "lc_crop_frac",
+      "lc_built_frac",
+      "lc_bare_frac",
+      "lc_snow_frac",
+      "lc_water_frac",
+      "lc_wetland_frac",
+      "lc_mangrove_frac",
+      "lc_moss_frac",
+      "shannon",
+      "largest_patch_frac",
+      "n_classes"
+    ],
+    "missing": {},
+    "duplicates": {
+      "key": [
+        "grid_id"
+      ],
+      "count": 0,
+      "pct": 0.0
+    },
+    "out_of_range": {},
+    "stats": {}
+  },
+  {
+    "source": "dem",
+    "rows": 2500,
+    "columns": 12,
+    "fields": [
+      "grid_id",
+      "lon",
+      "lat",
+      "tile",
+      "elev_mean",
+      "elev_std",
+      "slope_mean",
+      "aspect_sin",
+      "aspect_cos",
+      "relief_m",
+      "elev_p10",
+      "elev_p90"
+    ],
+    "missing": {
+      "elev_mean": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "elev_std": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "slope_mean": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "aspect_sin": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "aspect_cos": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "relief_m": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "elev_p10": {
+        "count": 1875,
+        "pct": 75.0
+      },
+      "elev_p90": {
+        "count": 1875,
+        "pct": 75.0
+      }
+    },
+    "duplicates": {
+      "key": [
+        "grid_id"
+      ],
+      "count": 0,
+      "pct": 0.0
+    },
+    "out_of_range": {
+      "elev_mean": {
+        "range": [
+          -100,
+          2000
+        ],
+        "desc": "高程 m",
+        "count": 454,
+        "pct": 18.16
+      },
+      "slope_mean": {
+        "range": [
+          0,
+          60
+        ],
+        "desc": "坡度 度",
+        "count": 7,
+        "pct": 0.28
+      }
+    },
+    "stats": {
+      "elev_mean": {
+        "min": -1.67043071887409e+37,
+        "max": 6.606822300878097e+35,
+        "mean": -3.127092776920582e+36,
+        "missing": 1875
+      },
+      "slope_mean": {
+        "min": 0.0,
+        "max": 82.849,
+        "mean": 6.854,
+        "missing": 1875
+      }
+    }
+  }
+]
