@@ -195,6 +195,24 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <td>−3.018</td>
 </tr>
 <tr>
+<td>LightGBM</td>
+<td>机器学习</td>
+<td>3.474</td>
+<td>3.191</td>
+<td>−2.078</td>
+<td>0.516</td>
+<td>−3.191</td>
+</tr>
+<tr>
+<td>XGBoost</td>
+<td>机器学习</td>
+<td>3.985</td>
+<td>3.691</td>
+<td>−3.051</td>
+<td>0.405</td>
+<td>−3.685</td>
+</tr>
+<tr>
 <td>随机森林</td>
 <td>机器学习</td>
 <td>4.354</td>
@@ -241,11 +259,13 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 </tr>
 </tbody>
 </table>
+<p>共 <strong>9 个方法</strong>：2 个非机器学习参照 + 7 个机器学习模型（岭回归、梯度提升、LightGBM、XGBoost、随机森林、K 近邻、决策树），超出指南"至少五种"的要求。</p>
 <p><img alt="图1 模型比较" src="figures/fig1_model_compare.png" /></p>
 <h3>2.2 初始比较的关键发现</h3>
-<p><strong>发现 1：所有树模型都不如线性模型。</strong></p>
-<p>这个结果反直觉——通常树模型在表格数据上更强。根因是<strong>跨季节外推</strong>：树模型只能输出训练集目标值范围内的数，无法外推出 12 月下旬那个更低的温度水平。岭回归是线性函数，可以沿趋势外推，所以 RMSE 只有 1.95，而随机森林高达 4.35。</p>
-<p>三者的 Bias 印证了这一点：岭回归 −1.48，随机森林 −4.12——树模型的偏差是线性模型的三倍。</p>
+<p><strong>发现 1：全部 6 种树模型都不如线性模型。</strong></p>
+<p>这个结果反直觉——通常树模型在表格数据上更强，何况这里还包括了工业界常用的 XGBoost 与 LightGBM。根因是<strong>跨季节外推</strong>：树模型只能输出训练集目标值范围内的数（本训练集白天 LST 约 19.75–28.42 °C），无法外推到 12 月下旬那个更低的水平。岭回归是线性函数，可以沿趋势外推，所以 RMSE 只有 1.95。</p>
+<p>对比更能说明问题：LightGBM（3.474）与 XGBoost（3.985）虽然比随机森林（4.354）和决策树（4.893）好，但都比岭回归差一倍左右。<strong>这不是实现质量的问题，而是模型族的固有限制</strong>——再强的梯度提升也只会输出训练标签范围内的值。</p>
+<p>Bias 同样印证：岭回归 −1.48，LightGBM −3.19，XGBoost −3.69，随机森林 −4.12——树模型的系统性偏差是线性模型的两到三倍。</p>
 <p><strong>发现 2：R²_within 揭示了被整体 R² 掩盖的能力。</strong></p>
 <p>岭回归整体 R² 只有 0.028（几乎等于"没学到东西"），但 R²_within 高达 <strong>0.624</strong>——说明它能解释同一天内 62% 的空间温度差异。这正是热岛研究需要的。</p>
 <p><strong>发现 3：参照方法全部失效。</strong></p>
@@ -864,8 +884,8 @@ table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
 <tbody>
 <tr>
 <td>1-2</td>
-<td>明确任务，2 参照 + 5 机器学习方法初始比较</td>
-<td>岭回归最优（RMSE 1.952, R²_within 0.624）</td>
+<td>明确任务，2 参照 + 7 机器学习方法初始比较</td>
+<td>岭回归最优（RMSE 1.952, R²_within 0.624）；6 种树模型全部更差</td>
 </tr>
 <tr>
 <td>3</td>

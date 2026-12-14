@@ -111,15 +111,26 @@ pred = model.predict(X)
 3. **依赖同日气象数据**：属"已知当天天气"场景，纯预报需先有可靠气象输入。
 4. **地类特征未进重要性前十**：说明地表属性只解释空间差异的次要部分。
 
-## 备注：xgboost / lightgbm 未使用
+## 关于 xgboost / lightgbm
 
-本机缺 `libomp`，`brew install libomp` 网络受限未成功，xgboost 与 lightgbm 均无法加载。sklearn 的 `HistGradientBoostingRegressor` 是等效的梯度提升实现，已纳入比较，**7 个方法（2 参照 + 5 机器学习）满足指南"至少五种"的要求**。
+初次运行环境缺 `libomp`，`brew install libomp` 完成后两个库均可正常工作，已纳入模型比较：
 
-若要启用 xgboost：
+| 方法 | 验证 RMSE | 验证 R²_within |
+|---|---|---|
+| 岭回归 | **1.952** | **0.624** |
+| 梯度提升 (sklearn) | 3.305 | 0.533 |
+| LightGBM | 3.474 | 0.516 |
+| XGBoost | 3.985 | 0.405 |
+| 随机森林 | 4.354 | 0.491 |
+| K 近邻 | 4.443 | −0.658 |
+| 决策树 | 4.893 | 0.319 |
+
+共 **9 个方法**（2 参照 + 7 机器学习）。注意 LightGBM 与 XGBoost 同样输给岭回归——这不是实现质量问题，而是树模型无法外推训练集目标范围之外的值，在跨季节外推任务上存在固有限制。
+
+若在别的机器上遇到 `Cannot load libxgboost.dylib`：
 
 ```bash
 brew install libomp
-pip install xgboost lightgbm
+export LDFLAGS=-L/opt/homebrew/opt/libomp/lib
+export CPPFLAGS=-I/opt/homebrew/opt/libomp/include
 ```
-
-`step2_compare.py` 会自动检测并加入这两个模型。
