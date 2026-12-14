@@ -1,0 +1,59 @@
+{
+  "final": {
+    "RMSE": 1.4368,
+    "MAE": 1.0818,
+    "R2": 0.4734,
+    "Bias": -0.6999,
+    "n": 2876,
+    "R2_within": 0.6272,
+    "RMSE_within": 1.2017
+  },
+  "features": [
+    "lc_tree_frac",
+    "lc_shrub_frac",
+    "lc_grass_frac",
+    "lc_crop_frac",
+    "lc_built_frac",
+    "lc_bare_frac",
+    "lc_water_frac",
+    "lc_wetland_frac",
+    "shannon",
+    "largest_patch_frac",
+    "n_classes",
+    "elev_mean",
+    "elev_std",
+    "slope_mean",
+    "aspect_sin",
+    "aspect_cos",
+    "relief_m",
+    "elev_p10",
+    "elev_p90",
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "temperature_2m_mean",
+    "wind_speed_10m_max",
+    "wind_speed_10m_mean",
+    "cloud_cover_mean",
+    "precipitation_sum",
+    "relative_humidity_2m_mean",
+    "shortwave_radiation_sum",
+    "pm2_5_mean",
+    "pm10_mean",
+    "ozone_mean",
+    "nitrogen_dioxide_mean",
+    "_doy"
+  ],
+  "alpha": 100.0,
+  "add_trend": true,
+  "train_dates": [
+    "2024-11-07",
+    "2024-11-14",
+    "2024-11-21",
+    "2024-11-27",
+    "2024-12-04"
+  ],
+  "test_dates": [
+    "2024-12-24",
+    "2024-12-31"
+  ]
+}

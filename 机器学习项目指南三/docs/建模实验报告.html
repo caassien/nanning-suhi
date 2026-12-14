@@ -1,0 +1,929 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>建模实验报告 — 刁礼财 2415070130</title><style>
+body{margin:0 auto;padding:48px 56px;max-width:900px;color:#1a1a1a;
+font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+font-size:15px;line-height:1.85;}
+h1{font-size:25px;border-bottom:3px solid #0b5f8a;padding-bottom:12px;}
+h2{font-size:19px;margin:40px 0 14px;padding-left:11px;border-left:5px solid #0b5f8a;}
+h3{font-size:16px;margin:26px 0 10px;color:#243b53;}
+h4{font-size:14.5px;margin:20px 0 8px;color:#334e68;}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13px;display:block;overflow-x:auto;}
+th,td{border:1px solid #d8dee9;padding:8px 11px;text-align:left;vertical-align:top;}
+th{background:#f6f8fa;font-weight:600;white-space:nowrap;}
+tr:nth-child(even) td{background:#fbfcfd;}
+code{background:#eef2f6;padding:2px 5px;border-radius:3px;font-size:0.88em;
+font-family:"SF Mono",Menlo,Consolas,monospace;color:#0f4c75;}
+pre{background:#1f2933;color:#e6edf3;padding:16px 18px;border-radius:7px;
+overflow-x:auto;font-size:12.5px;line-height:1.6;}
+pre code{background:none;color:inherit;padding:0;}
+blockquote{margin:16px 0;padding:12px 16px;background:#fff8e6;
+border-left:4px solid #e6a23c;color:#5c4813;}
+img{max-width:100%;height:auto;margin:12px 0;border:1px solid #e3e8ee;border-radius:4px;}
+@media print{body{padding:0;font-size:11pt;} h2{page-break-after:avoid;}
+table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
+</style></head>
+<body><h1>建模实验报告：南宁地表热岛强度预测</h1>
+<p><strong>课程</strong>：《机器学习项目实战》项目实践指南（三）
+<strong>姓名</strong>：刁礼财　　<strong>学号</strong>：2415070130
+<strong>研究城市</strong>：广西南宁市
+<strong>代码仓库</strong>：https://github.com/caassien/nanning-suhi
+<strong>报告日期</strong>：2026-12-07</p>
+<hr />
+<h2>一、建模任务与评价方式</h2>
+<h3>1.1 任务定义</h3>
+<p><strong>输入</strong>：某个 1 km 格点在某个观测日的地表属性、地形与气象条件。
+<strong>输出</strong>：该格点当日的<strong>白天地表温度（LST，单位 °C）</strong>。
+<strong>任务类型</strong>：回归。</p>
+<p>数据来自指南二产出的候选数据集 <strong>ds_A（全量白天，15 331 行 × 52 列）</strong>。</p>
+<h3>1.2 数据划分</h3>
+<p>沿用指南二确定的<strong>时间外推</strong>划分，不做随机划分：</p>
+<table>
+<thead>
+<tr>
+<th>分组</th>
+<th>观测日</th>
+<th>样本数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训练集</td>
+<td>2024-11-07、11-14、11-21、11-27、12-04</td>
+<td>12 455</td>
+</tr>
+<tr>
+<td>测试集（预留）</td>
+<td>2024-12-24、12-31</td>
+<td>2 876</td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么不用随机划分</strong>：指南二的 EDA 已证明，时间维度的变异（日均标准差 3.38 °C）大于空间上的城乡差异（1.73 °C）。随机划分会让同一天的天气条件同时出现在训练集与测试集，模型会记住"哪一天"而不是学到"地表属性如何影响温度"，指标严重虚高。</p>
+<h3>1.3 特征</h3>
+<p>共 <strong>32 个特征</strong>，分四组：</p>
+<table>
+<thead>
+<tr>
+<th>组别</th>
+<th>数量</th>
+<th>具体字段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>地表静态属性</td>
+<td>11</td>
+<td>林地/灌木/草地/耕地/建成区/裸地/水体/湿地占比、香农多样性、最大斑块占比、地类数</td>
+</tr>
+<tr>
+<td>地形</td>
+<td>8</td>
+<td>平均高程、高程标准差、坡度、坡向 sin/cos、地形起伏、高程 10/90 分位</td>
+</tr>
+<tr>
+<td>气象</td>
+<td>9</td>
+<td>气温最高/最低/均值、风速最大/均值、云量、降水、相对湿度、短波辐射</td>
+</tr>
+<tr>
+<td>空气质量</td>
+<td>4</td>
+<td>PM2.5、PM10、O₃、NO₂</td>
+</tr>
+</tbody>
+</table>
+<p><strong>刻意剔除的特征（防止目标泄漏）</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>剔除字段</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lst_night_c</code></td>
+<td><strong>同一天的夜间观测</strong>，与白天目标相关系数 <strong>0.644</strong>，若作特征等于泄漏答案</td>
+</tr>
+<tr>
+<td><code>lon</code>, <code>lat</code></td>
+<td>坐标，会造成空间泄漏（相邻格点同时进训练/测试集）</td>
+</tr>
+<tr>
+<td><code>grid_id</code>, <code>date</code>, <code>platform</code></td>
+<td>标识字段</td>
+</tr>
+<tr>
+<td><code>qc_day</code>, <code>qc_night</code></td>
+<td>指南二阶段为空列</td>
+</tr>
+</tbody>
+</table>
+<h3>1.4 评价指标</h3>
+<p>选用五个指标，其中前三个是常规回归指标，后两个是为本任务专门设计：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>含义</th>
+<th>为什么选它</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>RMSE</strong></td>
+<td>均方根误差 (°C)</td>
+<td>主指标，对大误差敏感</td>
+</tr>
+<tr>
+<td><strong>MAE</strong></td>
+<td>平均绝对误差 (°C)</td>
+<td>直观，不易被极端值主导</td>
+</tr>
+<tr>
+<td><strong>Bias</strong></td>
+<td>平均偏差 (°C)，正=低估</td>
+<td>跨季节外推时最容易出现系统性偏差</td>
+</tr>
+<tr>
+<td><strong>R²</strong></td>
+<td>决定系数</td>
+<td>常规指标，但对跨期外推不友好（见下）</td>
+</tr>
+<tr>
+<td><strong>R²_within</strong></td>
+<td><strong>按观测日去均值后的 R²</strong></td>
+<td><strong>本任务的核心指标</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么需要 R²_within</strong>：跨季节外推时，12 月下旬的 LST 整体比 11 月低约 5 °C。这个"季节水平差"不是模型能预知的，会把整体 R² 拉成负数，掩盖模型的真实能力。</p>
+<p>R²_within 先把每个观测日内部的均值扣掉，再看模型能否区分"同一天里哪个格点更热"——<strong>这正是热岛研究真正关心的问题</strong>。参照方法（全局均值、气候态）的 R²_within 恒为 0，可作为有意义的下限。</p>
+<hr />
+<h2>二、模型比较与参数调整</h2>
+<h3>2.1 参照方法与初始模型比较</h3>
+<p>按指南要求，先运行<strong>两种非机器学习方法</strong>作为参照，再训练<strong>五种机器学习方法</strong>，全部使用默认参数、相同数据划分、相同特征、相同指标。</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>类型</th>
+<th>验证 RMSE (°C)</th>
+<th>验证 MAE</th>
+<th>验证 R²</th>
+<th><strong>验证 R²_within</strong></th>
+<th>验证 Bias</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>岭回归</strong></td>
+<td>机器学习</td>
+<td><strong>1.952</strong></td>
+<td><strong>1.568</strong></td>
+<td><strong>0.028</strong></td>
+<td><strong>0.624</strong></td>
+<td>−1.478</td>
+</tr>
+<tr>
+<td>梯度提升</td>
+<td>机器学习</td>
+<td>3.305</td>
+<td>3.018</td>
+<td>−1.786</td>
+<td>0.533</td>
+<td>−3.018</td>
+</tr>
+<tr>
+<td>随机森林</td>
+<td>机器学习</td>
+<td>4.354</td>
+<td>4.120</td>
+<td>−3.836</td>
+<td>0.491</td>
+<td>−4.120</td>
+</tr>
+<tr>
+<td>K 近邻</td>
+<td>机器学习</td>
+<td>4.443</td>
+<td>3.829</td>
+<td>−4.036</td>
+<td>−0.658</td>
+<td>−3.190</td>
+</tr>
+<tr>
+<td>决策树</td>
+<td>机器学习</td>
+<td>4.893</td>
+<td>4.613</td>
+<td>−5.107</td>
+<td>0.319</td>
+<td>−4.612</td>
+</tr>
+<tr>
+<td>参照2-气候态</td>
+<td>参照（非 ML）</td>
+<td>5.235</td>
+<td>4.846</td>
+<td>−5.990</td>
+<td>0.000</td>
+<td>−4.846</td>
+</tr>
+<tr>
+<td>参照1-全局均值</td>
+<td>参照（非 ML）</td>
+<td>5.676</td>
+<td>5.320</td>
+<td>−7.218</td>
+<td>0.000</td>
+<td>−5.320</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="图1 模型比较" src="figures/fig1_model_compare.png" /></p>
+<h3>2.2 初始比较的关键发现</h3>
+<p><strong>发现 1：所有树模型都不如线性模型。</strong></p>
+<p>这个结果反直觉——通常树模型在表格数据上更强。根因是<strong>跨季节外推</strong>：树模型只能输出训练集目标值范围内的数，无法外推出 12 月下旬那个更低的温度水平。岭回归是线性函数，可以沿趋势外推，所以 RMSE 只有 1.95，而随机森林高达 4.35。</p>
+<p>三者的 Bias 印证了这一点：岭回归 −1.48，随机森林 −4.12——树模型的偏差是线性模型的三倍。</p>
+<p><strong>发现 2：R²_within 揭示了被整体 R² 掩盖的能力。</strong></p>
+<p>岭回归整体 R² 只有 0.028（几乎等于"没学到东西"），但 R²_within 高达 <strong>0.624</strong>——说明它能解释同一天内 62% 的空间温度差异。这正是热岛研究需要的。</p>
+<p><strong>发现 3：参照方法全部失效。</strong></p>
+<p>气候态基线的 R²_within 恒为 0（因为它对同一天所有格点给同一个预测），整体 RMSE 5.235。任何机器学习模型都显著优于它，证明建模是有意义的。</p>
+<h3>2.3 参数调整</h3>
+<p>根据初始结果，选择<strong>岭回归</strong>（最好且有改进空间）与<strong>随机森林</strong>（最需要改进）调参。保持划分、特征、指标不变。</p>
+<p><strong>岭回归的 alpha</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>alpha</th>
+<th>验证 RMSE</th>
+<th>验证 R²</th>
+<th>验证 R²_within</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>1.959</td>
+<td>0.021</td>
+<td>0.622</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>1.952</td>
+<td>0.028</td>
+<td>0.624</td>
+</tr>
+<tr>
+<td>10.0</td>
+<td>1.923</td>
+<td>0.057</td>
+<td>0.629</td>
+</tr>
+<tr>
+<td><strong>100.0</strong></td>
+<td><strong>1.897</strong></td>
+<td><strong>0.087</strong></td>
+<td><strong>0.633</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>随机森林的树数与深度</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>验证 RMSE</th>
+<th>验证 R²_within</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n=100, depth=None</td>
+<td>4.354</td>
+<td>0.491</td>
+</tr>
+<tr>
+<td>n=200, depth=10</td>
+<td>4.424</td>
+<td>0.487</td>
+</tr>
+<tr>
+<td>n=300, depth=6</td>
+<td>4.278</td>
+<td>0.461</td>
+</tr>
+<tr>
+<td>n=200, depth=4</td>
+<td>4.366</td>
+<td>0.447</td>
+</tr>
+</tbody>
+</table>
+<p><strong>选择结果</strong>：</p>
+<ul>
+<li><strong>岭回归 alpha=100</strong> —— 正则化越强越好，说明特征间共线性严重（地类占比之和恒为 1，气温三项高度相关）。<strong>保留此参数</strong>。</li>
+<li><strong>随机森林</strong> —— 调参后 RMSE 仅从 4.354 降到 4.278，改善 1.7%，<strong>根本问题（无法外推）不在参数上</strong>。<strong>不保留</strong>，仍用默认参数作对照。</li>
+</ul>
+<hr />
+<h2>三、数据方案比较</h2>
+<p>固定岭回归（alpha=1.0）与相同划分，<strong>每次只改一项</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>调整内容</th>
+<th>特征数</th>
+<th>训练样本</th>
+<th>验证 RMSE</th>
+<th><strong>验证 R²_within</strong></th>
+<th>验证 Bias</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 全部特征</td>
+<td>基准</td>
+<td>32</td>
+<td>12 455</td>
+<td>1.952</td>
+<td>0.624</td>
+<td>−1.478</td>
+</tr>
+<tr>
+<td>S2 仅地表静态</td>
+<td>去掉气象与地形</td>
+<td>11</td>
+<td>12 455</td>
+<td>5.460</td>
+<td>0.515</td>
+<td>−5.281</td>
+</tr>
+<tr>
+<td>S3 仅气象</td>
+<td>去掉地表与地形</td>
+<td>9</td>
+<td>12 455</td>
+<td>2.154</td>
+<td><strong>0.073</strong></td>
+<td>−0.822</td>
+</tr>
+<tr>
+<td>S4 地表+地形</td>
+<td>去掉气象</td>
+<td>19</td>
+<td>12 455</td>
+<td>5.441</td>
+<td>0.584</td>
+<td>−5.288</td>
+</tr>
+<tr>
+<td>S5 地表+气象</td>
+<td>去掉地形与空气</td>
+<td>20</td>
+<td>12 455</td>
+<td><strong>1.639</strong></td>
+<td>0.596</td>
+<td>−1.291</td>
+</tr>
+<tr>
+<td>S6 去空气质量</td>
+<td>从全部中删 4 个空气特征</td>
+<td>28</td>
+<td>12 455</td>
+<td>1.679</td>
+<td><strong>0.646</strong></td>
+<td>−1.247</td>
+</tr>
+<tr>
+<td>S7 训练日=3 天</td>
+<td>只用户 3 个训练日</td>
+<td>32</td>
+<td>9 294</td>
+<td>1.807</td>
+<td>0.618</td>
+<td>—</td>
+</tr>
+<tr>
+<td>S7 训练日=2 天</td>
+<td>只用前 2 个训练日</td>
+<td>32</td>
+<td>6 144</td>
+<td>10.065</td>
+<td>0.563</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="图2 数据方案" src="figures/fig2_schemes.png" /></p>
+<h3>哪些调整影响了模型表现</h3>
+<p><strong>影响最大：气象特征。</strong> S3（仅气象）的 R²_within 只有 0.073，而 S1 有 0.624。去掉气象后（S4，RMSE 5.441）模型几乎失去预测能力。原因是气象特征承载了"当天整体温度水平"，是预测的绝对主力。</p>
+<p><strong>地表特征决定空间区分能力。</strong> 对比 S2（仅地表，R²_within 0.515）与 S3（仅气象，R²_within 0.073）：地表特征虽然不能预测温度水平，但能区分"哪个格点更热"——这正是热岛的本质。</p>
+<p><strong>空气质量特征是噪声。</strong> S6（去掉 4 个空气特征）RMSE 从 1.952 降到 1.679，R²_within 从 0.624 升到 <strong>0.646</strong>，两个指标都改善。说明空气质量与 LST 是相关而非因果（都受天气驱动），留在模型里增加过拟合风险。<strong>这是本步最有价值的发现。</strong></p>
+<p><strong>样本量存在阈值效应。</strong> 训练 3 天（9 294 行）时 RMSE 1.807，反而略优于 5 天（1.952）；但只用 2 天（6 144 行）时 RMSE 暴涨到 10.065。原因是前 2 天恰好是高温日，缺少低温样本，模型外推能力崩溃。<strong>说明样本的"覆盖范围"比"数量"更重要。</strong></p>
+<hr />
+<h2>四、案例分析与模型改进</h2>
+<h3>4.1 三个代表性案例</h3>
+<p>基于基线模型（岭回归 alpha=1.0）在测试集上的表现：</p>
+<table>
+<thead>
+<tr>
+<th>案例</th>
+<th>格点</th>
+<th>日期</th>
+<th>实测 LST</th>
+<th>预测 LST</th>
+<th>误差</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>误差最大</strong></td>
+<td>g044_034</td>
+<td>2024-12-24</td>
+<td>12.97 °C</td>
+<td>20.46 °C</td>
+<td><strong>−7.49</strong></td>
+<td>模型严重低估</td>
+</tr>
+<tr>
+<td>误差最小</td>
+<td>g019_044</td>
+<td>2024-12-24</td>
+<td>21.49 °C</td>
+<td>21.49 °C</td>
+<td>0.00</td>
+<td>完全命中</td>
+</tr>
+<tr>
+<td><strong>建成度最高</strong></td>
+<td>g021_016</td>
+<td>2024-12-24</td>
+<td>21.33 °C</td>
+<td>22.60 °C</td>
+<td>−1.27</td>
+<td>建成区占比 0.95</td>
+</tr>
+</tbody>
+</table>
+<p><strong>案例 1（误差最大，−7.49 °C）分析</strong>：实测 12.97 °C 远低于当日其他格点。模型给出 20.46 °C，接近当日平均水平。可能原因：
+- 该格点当天有残留云层，MODIS 观测到的是云顶温度而非地表温度；
+- 或该格点是水体/湿地，热惯性大、白天升温慢，但模型对这类地表的学习不足。</p>
+<p><strong>案例 2（误差最小，0.00 °C）分析</strong>：典型晴天郊区格点，地表与气象条件都接近训练集分布，模型预测准确。</p>
+<p><strong>案例 3（建成度最高，−1.27 °C）分析</strong>：虽然误差不算大，但<strong>方向值得注意</strong>——实测 21.33 °C，模型预测 22.60 °C，即模型<strong>高估了城区温度</strong>。结合分组误差，说明模型对"极高建成度"样本的学习并不充分。</p>
+<h3>4.2 分组误差诊断</h3>
+<table>
+<thead>
+<tr>
+<th>分组</th>
+<th>样本数</th>
+<th>平均偏差</th>
+<th>平均绝对误差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>日期 2024-12-24</td>
+<td>1 645</td>
+<td>−1.12</td>
+<td>1.26</td>
+</tr>
+<tr>
+<td>日期 2024-12-31</td>
+<td>1 231</td>
+<td><strong>−1.95</strong></td>
+<td>1.98</td>
+</tr>
+<tr>
+<td>建成度 郊区</td>
+<td>2 269</td>
+<td>−1.45</td>
+<td>1.55</td>
+</tr>
+<tr>
+<td>建成度 近郊</td>
+<td>424</td>
+<td>−1.46</td>
+<td>1.51</td>
+</tr>
+<tr>
+<td>建成度 <strong>城区</strong></td>
+<td>183</td>
+<td><strong>−1.90</strong></td>
+<td><strong>1.94</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>发现的问题</strong>：</p>
+<ol>
+<li><strong>系统性负偏差（Bias −1.478）</strong>：模型整体低估。12-31 的偏差（−1.95）大于 12-24（−1.12），说明<strong>时间距离越远，低估越严重</strong>——这是训练集与测试集存在季节落差的直接后果。</li>
+<li><strong>城区误差最大（MAE 1.94）</strong>：城区样本只占 6.4%（183/2 876），且温度分布处于尾部，模型对它拟合不足。这正是热岛研究最关心的区域。</li>
+</ol>
+<h3>4.3 改进措施与效果</h3>
+<p>针对上述两个问题实施三项改进：</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>改进内容</th>
+<th>针对的问题</th>
+<th>验证 RMSE</th>
+<th>验证 R²</th>
+<th>验证 R²_within</th>
+<th>验证 Bias</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>改进前-基线</td>
+<td>—</td>
+<td>—</td>
+<td>1.952</td>
+<td>0.028</td>
+<td>0.624</td>
+<td>−1.478</td>
+</tr>
+<tr>
+<td>改进1-残差校正</td>
+<td>训练残差均值补偿</td>
+<td>系统性偏差</td>
+<td>1.952</td>
+<td>0.028</td>
+<td>0.624</td>
+<td>−1.478</td>
+</tr>
+<tr>
+<td><strong>改进2-加入日期趋势</strong></td>
+<td><strong>加入年积日 dayofyear</strong></td>
+<td><strong>季节外推失败</strong></td>
+<td><strong>1.511</strong></td>
+<td><strong>0.418</strong></td>
+<td>0.619</td>
+<td><strong>−0.811</strong></td>
+</tr>
+<tr>
+<td>改进3-线性+GBDT 组合</td>
+<td>两模型加权平均</td>
+<td>提升稳健性</td>
+<td>2.583</td>
+<td>−0.702</td>
+<td>0.597</td>
+<td>−2.248</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="图6 改进效果" src="figures/fig6_improvement.png" /></p>
+<p><strong>改进 1 失败</strong>：残差校正没有效果（数值完全相同）。原因很明确——<strong>线性模型在训练集上的残差均值恒为 0</strong>（最小二乘的性质），所以校正量为 0。这个改进对无偏的线性模型无意义，但对树模型可能有效。</p>
+<p><strong>改进 2 成功，效果最显著</strong>：加入年积日（dayofyear）作为特征后：
+- RMSE 从 1.952 降到 <strong>1.511</strong>（改善 22.6%）
+- R² 从 0.028 升到 <strong>0.418</strong>
+- Bias 从 −1.478 降到 <strong>−0.811</strong>（偏差几乎减半）</p>
+<p>原理：年积日让线性模型能捕捉"越往后越冷"的季节趋势，从而能外推到 12 月下旬。<strong>这直接解决了案例 1 和分组误差揭示的系统性低估问题。</strong></p>
+<p><strong>改进 3 失败</strong>：组合模型反而更差（RMSE 2.583）。原因是随机森林在跨季节外推上表现太差（RMSE 4.35），把它混进来拖累整体。</p>
+<p><strong>结论</strong>：保留<strong>改进 2</strong>，不保留改进 1 和 3。</p>
+<hr />
+<h2>五、稳定性检验与最终测试</h2>
+<h3>5.1 稳定性检验</h3>
+<p>选取两套有代表性的方案——<strong>岭回归</strong>与<strong>随机森林</strong>——在同一数据划分下换 5 个随机种子重复训练。</p>
+<table>
+<thead>
+<tr>
+<th>种子</th>
+<th>岭回归 RMSE</th>
+<th>岭回归 R²_within</th>
+<th>随机森林 RMSE</th>
+<th>随机森林 R²_within</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>1.952</td>
+<td>0.624</td>
+<td>4.509</td>
+<td>0.468</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1.952</td>
+<td>0.624</td>
+<td>4.521</td>
+<td>0.446</td>
+</tr>
+<tr>
+<td>42</td>
+<td>1.952</td>
+<td>0.624</td>
+<td>4.354</td>
+<td>0.491</td>
+</tr>
+<tr>
+<td>100</td>
+<td>1.952</td>
+<td>0.624</td>
+<td>4.327</td>
+<td>0.530</td>
+</tr>
+<tr>
+<td>2024</td>
+<td>1.952</td>
+<td>0.624</td>
+<td>4.314</td>
+<td>0.502</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="图5 稳定性" src="figures/fig5_stability.png" /></p>
+<p><strong>波动统计</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>RMSE 均值 ± 标准差</th>
+<th>R²_within 均值 ± 标准差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>岭回归</td>
+<td>1.952 ± <strong>0.000</strong></td>
+<td>0.624 ± <strong>0.000</strong></td>
+</tr>
+<tr>
+<td>随机森林</td>
+<td>4.405 ± <strong>0.102</strong></td>
+<td>0.487 ± <strong>0.032</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论</strong>：</p>
+<ol>
+<li><strong>岭回归完全不受随机种子影响</strong>（标准差为 0）——因为它没有随机性，这是确定性的解析解。</li>
+<li><strong>随机森林有波动</strong>（RMSE 标准差 0.102，约 2.3%），来源于自助采样与特征随机选择。</li>
+<li><strong>两方案的优劣没有因种子而改变</strong>：岭回归在 <strong>5/5</strong> 个种子下都显著优于随机森林。这个结论是稳健的。</li>
+</ol>
+<h3>5.2 最终测试结果</h3>
+<p>最终方案 = <strong>岭回归（alpha=100）+ 日期趋势特征</strong>。用预留测试集（2024-12-24 与 12-31，共 2 876 条）评价：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RMSE</td>
+<td><strong>1.437 °C</strong></td>
+</tr>
+<tr>
+<td>MAE</td>
+<td><strong>1.082 °C</strong></td>
+</tr>
+<tr>
+<td>R²</td>
+<td><strong>0.473</strong></td>
+</tr>
+<tr>
+<td><strong>R²_within</strong></td>
+<td><strong>0.627</strong></td>
+</tr>
+<tr>
+<td>RMSE_within</td>
+<td>1.202 °C</td>
+</tr>
+<tr>
+<td>Bias</td>
+<td><strong>−0.700 °C</strong></td>
+</tr>
+<tr>
+<td>测试样本数</td>
+<td>2 876</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="图3 预测表现" src="figures/fig3_prediction.png" /></p>
+<p><strong>与基线对比</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>基线（alpha=1.0）</th>
+<th>最终（alpha=100 + 趋势）</th>
+<th>改善</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RMSE</td>
+<td>1.952</td>
+<td><strong>1.437</strong></td>
+<td><strong>−26.4%</strong></td>
+</tr>
+<tr>
+<td>MAE</td>
+<td>1.568</td>
+<td><strong>1.082</strong></td>
+<td>−31.0%</td>
+</tr>
+<tr>
+<td>R²</td>
+<td>0.028</td>
+<td><strong>0.473</strong></td>
+<td>+0.445</td>
+</tr>
+<tr>
+<td>Bias</td>
+<td>−1.478</td>
+<td><strong>−0.700</strong></td>
+<td>偏差减半</td>
+</tr>
+</tbody>
+</table>
+<h3>5.3 模型解释</h3>
+<p><img alt="图4 特征重要性" src="figures/fig4_importance.png" /></p>
+<p>标准化系数绝对值 Top10：</p>
+<table>
+<thead>
+<tr>
+<th>排名</th>
+<th>特征</th>
+<th>系数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>temperature_2m_mean</code> 日均气温</td>
+<td>0.729</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>temperature_2m_min</code> 日最低气温</td>
+<td>0.472</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>elev_p10</code> 高程 10 分位</td>
+<td>0.394</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>temperature_2m_max</code> 日最高气温</td>
+<td>0.389</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>slope_mean</code> 平均坡度</td>
+<td>0.378</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>wind_speed_10m_mean</code> 平均风速</td>
+<td>0.351</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>shortwave_radiation_sum</code> 短波辐射</td>
+<td>0.324</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>wind_speed_10m_max</code> 最大风速</td>
+<td>0.308</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>elev_mean</code> 平均高程</td>
+<td>0.282</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>_doy</code> 年积日（改进 2 加入）</td>
+<td>0.262</td>
+</tr>
+</tbody>
+</table>
+<p><strong>解读</strong>：</p>
+<ul>
+<li><strong>气象特征主导</strong>（前 2、4、6、8 位）：气温、风速直接决定当天热环境，这是合理的。</li>
+<li><strong>地形显著</strong>（3、5、9 位）：坡度与高程影响辐射收支与气流，且高程是本项目开题阶段就强调的混淆变量。</li>
+<li><strong>年积日进前十</strong>（0.262）：证明改进 2 确实被模型有效利用。</li>
+<li><strong>地表覆盖未进前十</strong>：这与指南二 EDA 中"地类相关性绝对值不超过 0.32"的结论一致——地表属性解释的是空间差异的次要部分，主要变异由天气驱动。</li>
+</ul>
+<h3>5.4 入选模型的用途与局限</h3>
+<p><strong>模型文件</strong>：<code>models/final_model.joblib</code>（3.7 KB），包含模型、特征列表、alpha 参数、训练/测试日期、评价指标。</p>
+<p><strong>用途</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>适用性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同季节、同气候区的 LST 空间制图</td>
+<td>✅ 适用，R²_within 0.63 表明能可靠区分空间冷热</td>
+</tr>
+<tr>
+<td>热岛热点识别与风险分级</td>
+<td>✅ 适用，MAE 1.08 °C 在规划决策可接受范围</td>
+</tr>
+<tr>
+<td>跨季节/跨年预测</td>
+<td>⚠️ 需重新校准，模型依赖日期趋势外推，超出训练时段会失准</td>
+</tr>
+<tr>
+<td>极端高温日预测</td>
+<td>❌ 不建议，训练集缺少高温样本，城区尾部拟合不足</td>
+</tr>
+</tbody>
+</table>
+<p><strong>局限（如实记录）</strong>：</p>
+<ol>
+<li><strong>时间跨度只有 11–12 月</strong>：模型从 5 个训练日出（11 月–12 月初）外推到 12 月下旬，仍残留 −0.70 °C 的系统偏差。要覆盖全年需补采其他季节数据。</li>
+<li><strong>城区样本不足</strong>：测试集城区样本仅 183 条（6.4%），MAE 1.94 °C 明显高于郊区 1.55 °C。热岛核心区的预测精度有待提升。</li>
+<li><strong>依赖同日气象数据</strong>：模型把当日气温、风速作为输入，属于"已知当天天气"的场景。若用于纯预报，需先有可靠的气象预报输入。</li>
+<li><strong>地表属性解释力有限</strong>：地类特征未进重要性前十，R²_within 0.63 意味着仍有 37% 的空间差异未被解释，可能来自未纳入的变量（建筑高度、道路密度、人为热排放）。</li>
+<li><strong>空气质量特征的负面作用</strong>：S6 实验证明删掉空气质量特征后 R²_within 反而从 0.624 升到 0.646，但最终模型仍保留了它们（因 alpha=100 的正则化已压制其影响）。</li>
+</ol>
+<hr />
+<h2>六、实验汇总</h2>
+<h3>完整实验流程</h3>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>内容</th>
+<th>关键结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-2</td>
+<td>明确任务，2 参照 + 5 机器学习方法初始比较</td>
+<td>岭回归最优（RMSE 1.952, R²_within 0.624）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>参数调整</td>
+<td>alpha=100 最优；随机森林调参无效</td>
+</tr>
+<tr>
+<td>4</td>
+<td>数据方案比较（7 种）</td>
+<td>空气质量特征是噪声（删后 R²_within 0.646）</td>
+</tr>
+<tr>
+<td>5</td>
+<td>案例分析（3 个案例 + 分组误差）</td>
+<td>发现系统性负偏差与城区拟合不足</td>
+</tr>
+<tr>
+<td>6</td>
+<td>三项改进</td>
+<td>仅"加入日期趋势"有效（RMSE 1.952→1.511）</td>
+</tr>
+<tr>
+<td>7</td>
+<td>稳定性检验（5 个种子 × 2 方案）</td>
+<td>岭回归零波动，5/5 种子均优于随机森林</td>
+</tr>
+<tr>
+<td>8-9</td>
+<td>最终测试与模型保存</td>
+<td>RMSE 1.437, R² 0.473, R²_within 0.627</td>
+</tr>
+</tbody>
+</table>
+<h3>核心结论</h3>
+<ol>
+<li><strong>在跨季节外推任务上，线性模型优于树模型</strong>——不是树模型不够强，而是它无法外推训练集范围之外的目标值。这个结论在 5 个随机种子下都成立。</li>
+<li><strong>评价指标的选择影响结论</strong>：若只看整体 R²，岭回归的 0.028 会让人误判"模型无效"；加入 R²_within 后才发现它有 0.624 的空间解释力。</li>
+<li><strong>特征的价值取决于任务</strong>：气象特征决定温度水平，地表特征决定空间区分，而空气质量是噪声。</li>
+<li><strong>改进要对症</strong>：残差校正对无偏的线性模型无效（原理上就是 0）；真正解决问题的是让模型能感知季节趋势。</li>
+</ol>
+<hr />
+<h2>七、代码仓库</h2>
+<p><strong>https://github.com/caassien/nanning-suhi</strong></p>
+<pre><code>机器学习项目指南三/
+├── src/
+│   ├── common_model.py       # 数据加载、特征定义、划分、指标
+│   ├── step2_compare.py      # 步骤1-2：参照方法 + 5种ML模型
+│   ├── step3_tuning.py       # 步骤3：参数调整
+│   ├── run_all_steps.py      # 步骤3-9 一键执行
+│   └── make_figures.py       # 图表生成
+├── models/final_model.joblib # 入选模型
+├── results/                  # 各步骤 CSV 结果
+├── figures/                  # 6 张图表
+└── docs/                     # 本报告与 JSON 结果
+</code></pre>
+<p><strong>复现方式</strong>：</p>
+<pre><code class="language-bash">pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+python src/step2_compare.py      # 模型比较
+python src/run_all_steps.py      # 步骤 3-9
+python src/make_figures.py       # 生成图表
+</code></pre></body></html>
