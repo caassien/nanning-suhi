@@ -48,3 +48,10 @@ tmp/
 ~$*.docx
 # 虚拟环境
 .venv*/
+
+# 打包产物（体积大，不纳入版本控制；交付时放入压缩包）
+build/
+dist/
+*.dmg
+*.app/
+venv_build/

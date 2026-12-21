@@ -42,6 +42,20 @@ python main.py
 
 > **重要说明**：本节流程必须在 **Windows** 机器上执行。
 > PyInstaller 不支持跨平台编译，在 macOS/Linux 上无法生成 Windows 的 `.exe`。
+>
+> **本项目实际在 macOS 上完成交付**，产物为 `NanningSUHI.app` 与 `NanningSUHI_Setup_v1.0.dmg`（43 MB）。
+> macOS 打包流程见 [打包说明_macOS.md](打包说明_macOS.md)。
+> 下方的 Windows 流程与脚本 `packaging/app.spec`、`packaging/installer.iss` 一并保留，供有 Windows 环境时使用。
+
+## 实际交付产物（macOS）
+
+| 文件 | 体积 | 说明 |
+|---|---|---|
+| `dist/NanningSUHI.app` | 90 MB | 应用包，双击运行 |
+| `dist/NanningSUHI_Setup_v1.0.dmg` | **43 MB** | 安装镜像，含拖拽安装链接 |
+
+macOS 下用 `packaging/app_macos.spec` 构建，详见 [打包说明_macOS.md](打包说明_macOS.md)。
+安装方式：打开 dmg → 将应用拖入「应用程序」文件夹。
 
 ### 3.1 准备环境
 
