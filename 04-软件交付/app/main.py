@@ -789,17 +789,73 @@ RMSE 1.44 °C、MAE 1.08 °C、R² 0.473。
         widget.config(state="disabled")
 
 
+def _setup_selftest_stream():
+    """为自检准备可用的 stdout/stderr，返回需要关闭的文件对象。
+
+    两个 Windows 专属陷阱，Mac 上不会出现：
+
+    1. console=False 打包的 exe 是 GUI 子系统程序，没有控制台，
+       sys.stdout / sys.stderr 直接是 **None**。此时任何 print()
+       都会抛 AttributeError，整个自检崩掉。
+    2. 即便有控制台，默认编码是 GBK(936)，print 中文会乱码或抛
+       UnicodeEncodeError。
+
+    解决办法：优先把输出重定向到环境变量 NANNING_SELFTEST_LOG
+    指定的文件（UTF-8），这样验证脚本不依赖控制台也能读到结果；
+    没指定就丢进 os.devnull，至少不会崩。
+    """
+    log_path = os.environ.get("NANNING_SELFTEST_LOG")
+    handle = None
+
+    if log_path:
+        try:
+            handle = open(log_path, "w", encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            handle = None
+
+    if handle is None and sys.stdout is None:
+        try:
+            handle = open(os.devnull, "w", encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            handle = None
+
+    if handle is not None:
+        sys.stdout = handle
+        sys.stderr = handle
+        return handle
+
+    # 有真实控制台：改成 UTF-8，避免中文乱码
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
+    return None
+
+
 def selftest() -> int:
     """非交互自检：不创建窗口，验证模型加载与预测链路。
 
-    由环境变量 NANNING_SELFTEST=1 触发，供打包后验证使用。
-    成功时向 stdout 打印 SELFTEST-PASS，方便脚本判定。
+    由环境变量 NANNING_SELFTEST=1 或 --selftest 触发，供打包后验证使用。
+    成功时打印 SELFTEST-PASS，方便脚本判定。
     """
-    # Windows 控制台默认 GBK，中文输出会乱码或抛 UnicodeEncodeError
+    handle = _setup_selftest_stream()
     try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:  # noqa: BLE001
-        pass
+        return _selftest_body()
+    finally:
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        if handle is not None:
+            try:
+                handle.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def _selftest_body() -> int:
 
     try:
         bundle = P.load_model()

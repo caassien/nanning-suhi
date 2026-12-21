@@ -23,6 +23,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -39,23 +40,43 @@ def main():
     print(f"体积: {_du(exe.parent)}")
     print("-" * 60)
 
-    env = dict(os.environ)
-    env["NANNING_SELFTEST"] = "1"
-    # 强制子进程输出 UTF-8：Windows 的 cmd 默认是 GBK(936)，
-    # 打包进去的中文会变成乱码，导致 "SELFTEST-PASS" 判断失败。
-    env["PYTHONIOENCODING"] = "utf-8"
-    env.setdefault("PYTHONUTF8", "1")
-    try:
-        proc = subprocess.run(
-            [str(exe), "--selftest"], env=env, capture_output=True,
-            text=True, encoding="utf-8", errors="replace", timeout=120
-        )
-    except subprocess.TimeoutExpired:
-        print("✗ 程序超时未退出（120 秒）")
-        return 1
+    # 关键：Windows 上 console=False 打包的 exe 是 GUI 子系统程序，
+    # 没有控制台，sys.stdout 是 None，子进程的 stdout 管道也拿不到东西。
+    # 所以让程序把自检输出写到一个临时文件里，我们再读那个文件。
+    with tempfile.TemporaryDirectory() as tmpdir:
+        log_path = Path(tmpdir) / "selftest.log"
 
-    out = (proc.stdout or "").strip()
-    err = (proc.stderr or "").strip()
+        env = dict(os.environ)
+        env["NANNING_SELFTEST"] = "1"
+        env["NANNING_SELFTEST_LOG"] = str(log_path)
+        # 兜底：即便走了 stdout 路径，也强制 UTF-8
+        env["PYTHONIOENCODING"] = "utf-8"
+        env.setdefault("PYTHONUTF8", "1")
+
+        try:
+            proc = subprocess.run(
+                [str(exe), "--selftest"], env=env, capture_output=True,
+                text=True, encoding="utf-8", errors="replace", timeout=120
+            )
+        except subprocess.TimeoutExpired:
+            print("✗ 程序超时未退出（120 秒）")
+            return 1
+        except OSError as exc:
+            print(f"✗ 无法启动程序: {exc}")
+            return 1
+
+        out = (proc.stdout or "").strip()
+        err = (proc.stderr or "").strip()
+        # 优先用日志文件的内容（Windows GUI 程序只有这条路能拿到输出）
+        if log_path.exists():
+            try:
+                logged = log_path.read_text(encoding="utf-8",
+                                            errors="replace").strip()
+                if logged:
+                    out = logged
+            except Exception:  # noqa: BLE001
+                pass
+
     if out:
         print(out)
     if err:
@@ -68,6 +89,14 @@ def main():
         return 0
     print("-" * 60)
     print(f"✗ 验证失败（退出码 {proc.returncode}）")
+    if not out:
+        print("  提示：程序没有产生任何输出。Windows 上通常是以下原因：")
+        print("  1. exe 是 GUI 程序，没有控制台 —— 本脚本已改用日志文件，")
+        print("     若仍无输出，说明程序启动时就崩了")
+        print("  2. 缺 DLL / 被杀毒软件拦截 —— 试试把整个 dist\\NanningSUHI")
+        print("     文件夹加入杀毒白名单")
+        print("  3. 直接用命令行运行看报错：")
+        print(f"     {exe}")
     return 1
 
 

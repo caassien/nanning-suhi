@@ -87,7 +87,17 @@ echo 验证打包产物（这一步很关键：验证的是 dist 里的 exe，�
 python packaging\verify_build.py "dist\NanningSUHI\NanningSUHI.exe"
 if errorlevel 1 (
     echo.
-    echo [错误] 打包产物验证失败，程序装到别人电脑上会报错。
+    echo ============================================================
+    echo   [错误] 打包产物验证失败
+    echo ============================================================
+    echo   这说明 exe 在别人电脑上很可能也跑不起来，不能直接交。
+    echo.
+    echo   请按顺序检查:
+    echo     1. 杀毒软件是否拦截了 exe（把 dist\NanningSUHI 加白名单）
+    echo     2. 直接双击 dist\NanningSUHI\NanningSUHI.exe，看能否打开
+    echo     3. 若窗口能开但一预测就报错，把报错信息截图
+    echo     4. 把上面完整的输出内容截图发给老师/同学
+    echo ============================================================
     pause
     exit /b 1
 )
