@@ -26,8 +26,6 @@ try:
 except Exception:  # noqa: BLE001
     HAS_MPL = False
 
-import pandas as pd
-
 import predictor as P
 
 APP_TITLE = "南宁城市地表热环境评估系统"
@@ -75,7 +73,7 @@ class App(tk.Tk):
 
         self.bundle = None
         self.entries: dict[str, tk.StringVar] = {}
-        self.batch_df = None
+        self.batch_rows = None   # 批量预测结果（list[dict]）
         self.last_result = None
 
         self._build_style()
@@ -346,25 +344,26 @@ class App(tk.Tk):
 
     def load_csv_to_form(self, path: Path):
         try:
-            df = pd.read_csv(path)
+            _, rows = P.read_csv(path)
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("读取失败", f"无法读取 CSV：{exc}")
             return
-        if len(df) == 0:
+        if not rows:
             messagebox.showwarning("文件为空", "CSV 中没有数据行")
             return
-        row = df.iloc[0].to_dict()
+        row = P.coerce_row(rows[0])
         for _, fields in FIELD_GROUPS:
             for _, name, _ in fields:
-                if name in row and pd.notna(row[name]):
-                    self.entries[name].set(f"{row[name]}")
-        if "date" in row and pd.notna(row["date"]):
+                v = row.get(name)
+                if v is not None:
+                    self.entries[name].set(f"{v}")
+        if row.get("date") is not None:
             self.entries["date"].set(str(row["date"]))
-        self._status(f"已载入样例第一条记录（共 {len(df)} 条）：{path.name}")
-        if len(df) > 1:
+        self._status(f"已载入样例第一条记录（共 {len(rows)} 条）：{path.name}")
+        if len(rows) > 1:
             messagebox.showinfo(
                 "已载入",
-                f"样例含 {len(df)} 条记录，已载入第 1 条到表单。\n"
+                f"样例含 {len(rows)} 条记录，已载入第 1 条到表单。\n"
                 "如需预测全部记录，请到「批量导入」页导入该文件。")
 
     # ==================================================================
@@ -396,16 +395,20 @@ class App(tk.Tk):
         self.tree.pack(side="left", fill="both", expand=True)
         vs.pack(side="right", fill="y")
 
-    def validate_csv(self, df: pd.DataFrame) -> list[str]:
+    def validate_csv(self, fields: list[str], rows: list[dict]) -> list[str]:
         """检查列是否齐全、类型是否可用。返回问题列表。"""
         problems = []
-        missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+        have = set(fields or [])
+        missing = [c for c in REQUIRED_COLUMNS if c not in have]
         if missing:
             problems.append("缺少必要列：" + ", ".join(missing[:8])
                             + (" 等" if len(missing) > 8 else ""))
-        if "date" in df.columns:
+        if "date" in have:
             bad = 0
-            for v in df["date"].astype(str):
+            for r in rows:
+                v = (r.get("date") or "").strip()
+                if not v:
+                    continue
                 try:
                     datetime.strptime(v, "%Y-%m-%d")
                 except ValueError:
@@ -414,10 +417,17 @@ class App(tk.Tk):
                 problems.append(f"date 列有 {bad} 行日期格式不是 YYYY-MM-DD")
         numeric_issues = []
         for c in REQUIRED_COLUMNS:
-            if c in ("date",) or c not in df.columns:
+            if c == "date" or c not in have:
                 continue
-            s = pd.to_numeric(df[c], errors="coerce")
-            n_bad = int(s.isna().sum() - df[c].isna().sum())
+            n_bad = 0
+            for r in rows:
+                v = r.get(c)
+                if v is None or v == "":
+                    continue
+                try:
+                    float(v)
+                except (TypeError, ValueError):
+                    n_bad += 1
             if n_bad > 0:
                 numeric_issues.append(f"{c}({n_bad} 行)")
         if numeric_issues:
@@ -431,24 +441,16 @@ class App(tk.Tk):
         if not path:
             return
         try:
-            df = pd.read_csv(path)
-        except UnicodeDecodeError:
-            try:
-                df = pd.read_csv(path, encoding="gbk")
-            except Exception as exc:  # noqa: BLE001
-                messagebox.showerror(
-                    "读取失败",
-                    f"文件编码无法识别：{exc}\n请另存为 UTF-8 编码的 CSV。")
-                return
+            fields, rows = P.read_csv(path)
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("读取失败", f"无法解析该文件：\n{exc}")
             return
 
-        if len(df) == 0:
+        if not rows:
             messagebox.showwarning("文件为空", "CSV 中没有数据行")
             return
 
-        problems = self.validate_csv(df)
+        problems = self.validate_csv(fields, rows)
         if problems:
             messagebox.showerror(
                 "数据格式有误",
@@ -456,17 +458,28 @@ class App(tk.Tk):
             return
 
         try:
-            out = P.predict_batch(self.bundle, df)
+            out = self._run_batch(rows)
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("批量预测失败",
                                  f"{type(exc).__name__}: {exc}")
             return
 
-        self.batch_df = out
+        self.batch_rows = out
         self._fill_tree(out)
         self.lbl_batch.config(text=f"已导入 {len(out)} 条记录：{Path(path).name}")
         self._status(f"批量预测完成，共 {len(out)} 条")
         self._refresh_chart()
+
+    def _run_batch(self, rows: list[dict]) -> list[dict]:
+        """对原始行做数值转换 + 预测，并把原始列与预测列合并。"""
+        recs = [P.coerce_row(r) for r in rows]
+        preds = P.predict_rows(self.bundle, recs)
+        out = []
+        for rec, pred in zip(recs, preds):
+            merged = dict(rec)
+            merged.update(pred)
+            out.append(merged)
+        return out
 
     def on_load_batch_sample(self):
         p = APP_DIR / "resources" / "sample_batch.csv"
@@ -474,37 +487,36 @@ class App(tk.Tk):
             messagebox.showwarning("找不到样例", f"样例文件不存在：\n{p}")
             return
         try:
-            df = pd.read_csv(p)
+            _, rows = P.read_csv(p)
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("读取失败", str(exc))
             return
-        out = P.predict_batch(self.bundle, df)
-        self.batch_df = out
+        out = self._run_batch(rows)
+        self.batch_rows = out
         self._fill_tree(out)
         self.lbl_batch.config(text=f"已载入内置样例 {len(out)} 条")
         self._status(f"批量预测完成，共 {len(out)} 条")
         self._refresh_chart()
 
-    def _fill_tree(self, df: pd.DataFrame):
+    def _fill_tree(self, rows: list[dict]):
         for item in self.tree.get_children():
             self.tree.delete(item)
-        show = df.head(500)
-        for _, r in show.iterrows():
+        for r in rows[:500]:
+            built = r.get("lc_built_frac")
+            tmean = r.get("temperature_2m_mean")
             self.tree.insert("", "end", values=(
-                r.get("grid_id", "-"),
-                r.get("date", "-"),
-                f"{r.get('lc_built_frac', 0):.2f}"
-                if pd.notna(r.get("lc_built_frac")) else "-",
-                f"{r.get('temperature_2m_mean', 0):.1f}"
-                if pd.notna(r.get("temperature_2m_mean")) else "-",
+                r.get("grid_id") or "-",
+                r.get("date") or "-",
+                f"{built:.2f}" if isinstance(built, (int, float)) else "-",
+                f"{tmean:.1f}" if isinstance(tmean, (int, float)) else "-",
                 f"{r['预测LST_C']:.2f}",
                 r["热风险"],
             ))
-        if len(df) > 500:
-            self._status(f"表格仅显示前 500 条，导出可得到全部 {len(df)} 条")
+        if len(rows) > 500:
+            self._status(f"表格仅显示前 500 条，导出可得到全部 {len(rows)} 条")
 
     def on_export(self):
-        if self.batch_df is None:
+        if self.batch_rows is None:
             messagebox.showinfo("提示", "请先导入并完成批量预测")
             return
         path = filedialog.asksaveasfilename(
@@ -514,7 +526,8 @@ class App(tk.Tk):
         if not path:
             return
         try:
-            self.batch_df.to_csv(path, index=False, encoding="utf-8-sig")
+            fieldnames = list(self.batch_rows[0].keys())
+            P.write_csv(path, fieldnames, self.batch_rows)
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("保存失败", str(exc))
             return
@@ -557,40 +570,50 @@ class App(tk.Tk):
         fig = Figure(figsize=(8.2, 5.0), dpi=100)
         ax = fig.add_subplot(111)
 
-        df = self.batch_df
+        rows = self.batch_rows
         if kind == "单点特征贡献":
             self._chart_contrib(fig, ax)
-        elif df is None:
+        elif not rows:
             ax.text(0.5, 0.5, "请先在「批量导入」页导入数据\n或进行单点评估",
                     ha="center", va="center", fontsize=12, color="#888")
             ax.set_axis_off()
         elif kind == "热风险分布":
-            counts = df["热风险"].value_counts()
-            order = [n for _, n, _, _ in P.RISK_LEVELS if n in counts.index]
-            colors = [c for _, n, c, _ in P.RISK_LEVELS if n in counts.index]
-            vals = [counts[n] for n in order]
-            bars = ax.bar(order, vals, color=colors, edgecolor="white")
+            counts = {}
+            for r in rows:
+                counts[r["热风险"]] = counts.get(r["热风险"], 0) + 1
+            names, colors, vals = [], [], []
+            for _, name, color, _ in P.RISK_LEVELS:
+                if name in counts:
+                    names.append(name)
+                    colors.append(color)
+                    vals.append(counts[name])
+            bars = ax.bar(names, vals, color=colors, edgecolor="white")
             for b, v in zip(bars, vals):
                 ax.text(b.get_x() + b.get_width() / 2, v, str(v),
                         ha="center", va="bottom", fontsize=10)
             ax.set_xlabel("热风险等级")
             ax.set_ylabel("格点数量（个）")
-            ax.set_title(f"各热风险等级的格点分布（共 {len(df)} 个格点）")
+            ax.set_title(f"各热风险等级的格点分布（共 {len(rows)} 个格点）")
             ax.grid(axis="y", alpha=0.3)
         elif kind == "建成度与预测温度":
-            x = pd.to_numeric(df.get("lc_built_frac"), errors="coerce")
-            y = df["预测LST_C"]
-            ax.scatter(x, y, s=26, alpha=0.65, color="#2c7fb8",
+            xs, ys = [], []
+            for r in rows:
+                v = r.get("lc_built_frac")
+                if isinstance(v, (int, float)):
+                    xs.append(v)
+                    ys.append(r["预测LST_C"])
+            ax.scatter(xs, ys, s=26, alpha=0.65, color="#2c7fb8",
                        edgecolors="white", linewidths=0.4)
             ax.set_xlabel("建成区占比（0-1，1 表示全为建成区）")
             ax.set_ylabel("预测地表温度 (°C)")
             ax.set_title("建成区占比与预测地表温度的关系")
             ax.grid(alpha=0.3)
         elif kind == "各格点预测温度排序":
-            s = df["预测LST_C"].sort_values(ascending=False).reset_index(drop=True)
-            ax.plot(range(len(s)), s.values, color="#c0392b", lw=1.4)
-            ax.axhline(s.mean(), color="#555", ls="--", lw=1,
-                       label=f"平均 {s.mean():.1f} °C")
+            vals = sorted((r["预测LST_C"] for r in rows), reverse=True)
+            mean = sum(vals) / len(vals) if vals else 0
+            ax.plot(range(len(vals)), vals, color="#c0392b", lw=1.4)
+            ax.axhline(mean, color="#555", ls="--", lw=1,
+                       label=f"平均 {mean:.1f} °C")
             ax.set_xlabel("格点排序（按预测温度从高到低）")
             ax.set_ylabel("预测地表温度 (°C)")
             ax.set_title("格点预测温度排序曲线")
@@ -618,8 +641,8 @@ class App(tk.Tk):
                     ha="center", va="center", fontsize=12, color="#888")
             ax.set_axis_off()
             return
-        labels = [P.FEATURE_LABELS.get(k, k) for k in contrib.index][::-1]
-        vals = contrib.values[::-1]
+        labels = [P.FEATURE_LABELS.get(k, k) for k, _ in contrib][::-1]
+        vals = [v for _, v in contrib][::-1]
         colors = ["#c0392b" if v > 0 else "#2e7d32" for v in vals]
         ax.barh(labels, vals, color=colors, edgecolor="white")
         ax.axvline(0, color="black", lw=0.9)
@@ -645,7 +668,8 @@ class App(tk.Tk):
 采用《机器学习项目实战》项目第三阶段训练并保存的模型：
 岭回归（alpha=100，含日期趋势特征），在预留测试集上
 RMSE 1.44 °C、MAE 1.08 °C、R² 0.473。
-模型文件为 resources/final_model.joblib。
+模型参数导出为 resources/model_params.json，由纯 numpy 计算，
+与 sklearn 预测结果逐位一致。
 
 三、数据输入方式（三种）
 1. 手动录入：在「单点评估」页填写地表、地形与气象参数。
@@ -674,7 +698,7 @@ RMSE 1.44 °C、MAE 1.08 °C、R² 0.473。
 七、技术信息
 界面框架：tkinter（Python 标准库）
 图表库：matplotlib
-模型格式：joblib
+模型格式：JSON 参数 + numpy 推理（不依赖 sklearn/scipy）
 """
         txt.insert("1.0", content)
         txt.config(state="disabled")
@@ -696,7 +720,60 @@ RMSE 1.44 °C、MAE 1.08 °C、R² 0.473。
         widget.config(state="disabled")
 
 
+def selftest() -> int:
+    """非交互自检：不创建窗口，验证模型加载与预测链路。
+
+    由环境变量 NANNING_SELFTEST=1 触发，供打包后验证使用。
+    成功时向 stdout 打印 SELFTEST-PASS，方便脚本判定。
+    """
+    try:
+        bundle = P.load_model()
+        print(f"[1] 模型加载成功  特征 {len(bundle['features'])} 个")
+        print(f"    路径 {bundle['_path']}")
+
+        # 关键：验证 numpy + csv 读取在打包环境中可用
+        sample = APP_DIR / "resources" / "sample_input.csv"
+        if sample.exists():
+            _, rows = P.read_csv(sample)
+            rec = P.coerce_row(rows[0])
+            print(f"[2] 读取样例 {sample.name}，{len(rows)} 行")
+        else:
+            rec = {"date": "2024-12-24", "lc_built_frac": 0.5}
+            print("[2] 未找到样例，使用内置默认记录")
+
+        r = P.predict_one(bundle, rec)
+        print(f"[3] 单点预测成功  {r['lst_pred']:.2f} °C  "
+              f"风险={r['risk_level']}  裁剪={r['clipped']}")
+        if not (0 < r["lst_pred"] < 60):
+            print(f"SELFTEST-FAIL 预测值异常: {r['lst_pred']}")
+            return 1
+
+        if sample.exists():
+            out = P.predict_rows(bundle, [P.coerce_row(x) for x in rows])
+            print(f"[4] 批量预测成功  {len(out)} 条")
+            assert "预测LST_C" in out[0]
+
+        print("[5] 特征贡献计算 ...")
+        contrib, icept = P.feature_contributions(bundle, rec)
+        print(f"    截距 {icept:.2f}，Top1 {contrib[0][0]}")
+
+        # 图表后端检查
+        import matplotlib
+        print(f"[6] matplotlib 后端 {matplotlib.get_backend()}")
+
+        print("SELFTEST-PASS")
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        import traceback
+        print(f"SELFTEST-FAIL {type(exc).__name__}: {exc}")
+        traceback.print_exc()
+        return 1
+
+
 def main():
+    # 支持两种触发方式：命令行参数 --selftest，或环境变量
+    if "--selftest" in sys.argv or os.environ.get("NANNING_SELFTEST") == "1":
+        sys.exit(selftest())
     try:
         app = App()
         app.mainloop()

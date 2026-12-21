@@ -26,8 +26,17 @@
 - 依赖：
 
 ```bash
-pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy pandas scikit-learn matplotlib joblib
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy matplotlib
 ```
+
+> **关于依赖**：本软件运行时只需要 `numpy` 与 `matplotlib`。
+> 模型是「StandardScaler + Ridge 回归」，本质是一个线性变换，已从
+> `final_model.joblib` 导出为 `resources/model_params.json`，
+> 由 [app/model_numpy.py](app/model_numpy.py) 用纯 numpy 计算（与 sklearn 结果
+> 差值 < 1e-14）。因此 **运行时不需要 sklearn / scipy / pandas / joblib**，
+> 安装包体积也从 148 MB 降到 43 MB。
+> 只有在重新训练模型时才需要完整的数据科学栈
+> （见 [03-建模实验/requirements.txt](../03-建模实验/)）。
 
 ### 运行
 
@@ -43,7 +52,7 @@ python main.py
 > **重要说明**：本节流程必须在 **Windows** 机器上执行。
 > PyInstaller 不支持跨平台编译，在 macOS/Linux 上无法生成 Windows 的 `.exe`。
 >
-> **本项目实际在 macOS 上完成交付**，产物为 `NanningSUHI.app` 与 `NanningSUHI_Setup_v1.0.dmg`（43 MB）。
+> **本项目实际在 macOS 上完成交付**，产物为 `NanningSUHI.app` 与 `NanningSUHI-1.0.dmg`（**21 MB**）。
 > macOS 打包流程见 [打包说明_macOS.md](打包说明_macOS.md)。
 > 下方的 Windows 流程与脚本 `packaging/app.spec`、`packaging/installer.iss` 一并保留，供有 Windows 环境时使用。
 
@@ -51,8 +60,12 @@ python main.py
 
 | 文件 | 体积 | 说明 |
 |---|---|---|
-| `dist/NanningSUHI.app` | 90 MB | 应用包，双击运行 |
-| `dist/NanningSUHI_Setup_v1.0.dmg` | **43 MB** | 安装镜像，含拖拽安装链接 |
+| `dist/NanningSUHI.app` | 43 MB | 应用包，双击运行 |
+| `NanningSUHI-1.0.dmg` | **21 MB** | 安装镜像（压缩后），拖入「应用程序」即可 |
+
+两份产物均已通过 `packaging/verify_build.py` 的**实机验证**：
+以子进程运行打包后的可执行文件，检查模型加载、单点预测、批量预测、
+特征贡献四条链路，输出 `SELFTEST-PASS`。
 
 macOS 下用 `packaging/app_macos.spec` 构建，详见 [打包说明_macOS.md](打包说明_macOS.md)。
 安装方式：打开 dmg → 将应用拖入「应用程序」文件夹。
@@ -73,7 +86,7 @@ python --version
 
 ```cmd
 cd 04-软件交付
-pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy pandas scikit-learn matplotlib joblib pyinstaller
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy matplotlib pyinstaller
 ```
 
 > 用国内镜像，直连 PyPI 实测极慢。
@@ -101,7 +114,7 @@ pyinstaller packaging\app.spec --noconfirm
     └── NanningSUHI/
         ├── NanningSUHI.exe     # ← 主程序
         ├── resources/          # 模型与样例数据
-        │   ├── final_model.joblib
+        │   ├── model_params.json
         │   ├── sample_input.csv
         │   └── sample_batch.csv
         ├── _internal/          # Python 运行时与依赖库（PyInstaller 6.x）
@@ -120,10 +133,10 @@ NanningSUHI.exe
 
 | 现象 | 原因 | 解决 |
 |---|---|---|
-| 启动报"找不到模型文件" | `resources/` 未被打进去 | 确认 `app.spec` 的 `datas` 中含 `final_model.joblib`；检查 `dist\NanningSUHI\resources\` 是否存在 |
-| 报 `ModuleNotFoundError: sklearn` | 隐式导入未收集 | `app.spec` 的 `hiddenimports` 已列出 sklearn 子模块，若仍缺失，把报错模块名加进去 |
+| 启动报"找不到模型文件" | `resources/` 未被打进去 | 确认 `app.spec` 的 `datas` 中含 `model_params.json`；检查 `dist\NanningSUHI\resources\` 是否存在 |
+| 报 `ModuleNotFoundError: PIL` | 误把 PIL 排除了 | `matplotlib.colors` 硬依赖 PIL，不能放进 `excludes` |
 | 窗口一闪而过 | GUI 程序无控制台看不到错误 | 临时把 `EXE(...)` 的 `console=False` 改为 `True` 重新打包，看报错 |
-| 打包体积超过 100 MB | 装了多余的库 | `app.spec` 已 `excludes` 掉 scipy、PyQt、jupyter 等；可在打包用的虚拟环境中只装必要依赖，避免带上无关包 |
+| 打包体积超过 100 MB | 混进了 sklearn/scipy | `app.spec` 已 `excludes` 掉 sklearn、scipy、pandas、PyQt、jupyter 等；确认没有其他地方 `import sklearn` |
 | 杀毒软件误报 | PyInstaller 产物常见问题 | 已在 spec 中关闭 UPX 压缩可减少误报；仍有误报时添加白名单 |
 
 **体积控制建议**：在一个**干净的虚拟环境**中打包，只装上面列出的依赖，避免把开发环境里的其他大库一起打进去。
@@ -131,7 +144,7 @@ NanningSUHI.exe
 ```cmd
 python -m venv venv_build
 venv_build\Scripts\activate
-pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy pandas scikit-learn matplotlib joblib pyinstaller
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy matplotlib pyinstaller
 pyinstaller packaging\app.spec --noconfirm
 ```
 
@@ -177,7 +190,7 @@ pyinstaller packaging\app.spec --noconfirm
 
 1. 双击 `dist\NanningSUHI_Setup_v1.0.exe`
 2. 向导应依次出现：欢迎 → 选择安装位置（可改路径） → 附加任务（可取消桌面快捷方式） → 安装 → 完成
-3. 检查安装目录下存在 `NanningSUHI.exe` 与 `resources\final_model.joblib`
+3. 检查安装目录下存在 `NanningSUHI.exe` 与 `resources\model_params.json`
 4. 从开始菜单或桌面快捷方式启动，确认能正常打开
 
 ### 4.5 体积检查
@@ -190,9 +203,10 @@ dir dist\NanningSUHI_Setup_v1.0.exe
 
 - 确认打包环境干净（见 3.4）；
 - 在 `app.spec` 的 `excludes` 中增加用不到的包；
-- 可考虑改用 `--exclude-module` 排除 `pandas.io.parsers` 之外不用的子模块。
+- 确认 `app.spec` 的 `excludes` 里 sklearn、scipy、pandas 都在（本项目运行时已不需要它们）。
 
-参考：本项目模型仅 3.6 KB，主要体积来自 numpy/pandas/matplotlib/scikit-learn，正常应在 60–90 MB。
+参考：本项目实测 macOS 打包后 `.app` 为 **43 MB**、`.dmg` 为 **21 MB**，
+主要体积来自 numpy 与 matplotlib，远低于 100 MB 上限。
 
 ---
 
@@ -201,15 +215,20 @@ dir dist\NanningSUHI_Setup_v1.0.exe
 ```
 机器学习项目指南四/
 ├── README.md                 # 本文件（完整打包步骤）
+├── 打包说明_macOS.md         # macOS 打包全流程（实际交付所用）
 ├── app/
 │   ├── main.py               # 图形界面（tkinter）
-│   ├── predictor.py          # 预测逻辑（与界面解耦）
+│   ├── predictor.py          # 预测逻辑（与界面解耦，仅用标准库）
+│   ├── model_numpy.py        # 纯 numpy 推理（无 sklearn/scipy）
 │   └── resources/
-│       ├── final_model.joblib    # 训练好的模型
+│       ├── model_params.json     # 模型参数（JSON，4 KB）
+│       ├── final_model.joblib    # 原始 sklearn 模型（仅供核对/重训）
 │       ├── sample_input.csv      # 单点样例（3 条，含实测对照）
 │       └── sample_batch.csv      # 批量样例（120 条，覆盖城乡梯度）
 ├── packaging/
-│   ├── app.spec              # PyInstaller 配置（onedir）
+│   ├── app.spec              # PyInstaller 配置（Windows）
+│   ├── app_macos.spec        # PyInstaller 配置（macOS）
+│   ├── verify_build.py       # 打包产物验证脚本（实机自检）
 │   └── installer.iss         # Inno Setup 安装脚本
 ├── sample_data/              # 供用户直接使用的样例副本
 └── docs/

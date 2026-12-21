@@ -23,21 +23,12 @@ a = Analysis(
     pathex=[str(APP)],
     binaries=[],
     datas=[
-        # 模型与样例文件必须打进去，否则程序启动会报"找不到模型"
-        (str(RES / "final_model.joblib"), "resources"),
+        # 模型参数与样例文件必须打进去，否则程序启动会报"找不到模型"
+        (str(RES / "model_params.json"), "resources"),
         (str(RES / "sample_input.csv"), "resources"),
         (str(RES / "sample_batch.csv"), "resources"),
     ],
     hiddenimports=[
-        "sklearn.linear_model",
-        "sklearn.pipeline",
-        "sklearn.preprocessing",
-        "sklearn.utils._typedefs",
-        "sklearn.utils._heap",
-        "sklearn.utils._sorting",
-        "sklearn.utils._vector_sentinel",
-        "joblib",
-        "pandas",
         "numpy",
         "matplotlib.backends.backend_tkagg",
         "PIL",
@@ -46,13 +37,21 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        # 排除用不到的大包，控制体积
-        "scipy", "PyQt5", "PyQt6", "PySide2", "PySide6",
+        # 本项目运行时只需要 numpy + matplotlib。
+        # 模型是「StandardScaler + Ridge」，已导出为 resources/model_params.json，
+        # 由 model_numpy.py 用纯 numpy 计算（与 sklearn 差值 < 1e-14），
+        # 因此 sklearn / scipy / pandas / joblib 全部排除，体积可省约 96 MB。
+        "sklearn", "scipy", "pandas", "joblib",
+        "patsy", "statsmodels",
+
+        # 其他用不到的大包
+        "PyQt5", "PyQt6", "PySide2", "PySide6",
         "IPython", "jupyter", "notebook", "pytest",
         "sphinx", "docutils", "babel",
-        "matplotlib.tests", "numpy.tests", "pandas.tests",
-        "sklearn.tests", "sklearn.externals",
-        "tkinter.test", "unittest",
+        "matplotlib.tests", "numpy.tests",
+        "tkinter.test",
+        "lxml", "imageio", "pyarrow",
+        # 注意：不能排除 PIL —— matplotlib.colors 导入时硬依赖它。
     ],
     noarchive=False,
     optimize=0,

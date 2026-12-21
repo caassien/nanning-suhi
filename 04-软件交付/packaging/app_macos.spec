@@ -23,40 +23,35 @@ a = Analysis(
     pathex=[str(APP)],
     binaries=[],
     datas=[
-        # 模型与样例必须打进包内，否则启动会报"找不到模型"
-        (str(RES / "final_model.joblib"), "resources"),
+        # 模型参数与样例必须打进包内，否则启动会报"找不到模型"
+        (str(RES / "model_params.json"), "resources"),
         (str(RES / "sample_input.csv"), "resources"),
         (str(RES / "sample_batch.csv"), "resources"),
     ],
     hiddenimports=[
-        "sklearn.linear_model",
-        "sklearn.pipeline",
-        "sklearn.preprocessing",
-        "sklearn.utils._typedefs",
-        "sklearn.utils._heap",
-        "sklearn.utils._sorting",
-        "sklearn.utils._vector_sentinel",
-        "joblib",
-        "pandas",
         "numpy",
         "matplotlib.backends.backend_tkagg",
         "tkinter",
-
     ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        # 排除用不到的大包，控制体积
-        "scipy", "PyQt5", "PyQt6", "PySide2", "PySide6",
+        # ---- 本项目已完全不用的机器学习/数据处理栈 ----
+        # 模型是「StandardScaler + Ridge」，已导出为 JSON 参数，
+        # 由 model_numpy.py 用纯 numpy 计算（与 sklearn 结果逐位一致）。
+        # 因此 sklearn(22MB) / scipy(56MB) / pandas(18MB) / joblib
+        # 可以整体排除，安装包体积从 148MB 降到 40MB 量级。
+        "sklearn", "scipy", "pandas", "joblib",
+        "patsy", "statsmodels",
+
+        # ---- 排除用不到的大包，控制体积 ----
+        "PyQt5", "PyQt6", "PySide2", "PySide6",
         "IPython", "jupyter", "notebook", "pytest",
         "sphinx", "docutils", "babel",
-        "matplotlib.tests", "numpy.tests", "pandas.tests",
-        "sklearn.tests",
-        "tkinter.test", "unittest", "test",
-        # 本项目用不到的重量级依赖
-        # 注意：不能排除 pandas.io.* 子模块——pandas.api.typing
-        # 在导入时硬依赖 pandas.io.stata 等，排除会导致启动失败
+        "matplotlib.tests", "numpy.tests",
+        "tkinter.test",
+        # 注意：不能排除 PIL —— matplotlib.colors 在导入时硬依赖它
         "lxml", "imageio", "pyarrow",
         "matplotlib.backends.backend_webagg",
         "matplotlib.backends._backend_gtk",

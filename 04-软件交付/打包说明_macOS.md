@@ -23,7 +23,7 @@ python3 -m venv venv_build
 source venv_build/bin/activate
 
 pip install -i https://pypi.tuna.tsinghua.edu.cn/simple \
-    numpy pandas scikit-learn matplotlib joblib pyinstaller
+    numpy matplotlib pyinstaller
 ```
 
 > 直连 PyPI 实测极慢（20 秒仅下载 1.3 MB），务必用国内镜像。
@@ -54,7 +54,7 @@ pyinstaller packaging/app_macos.spec --noconfirm
     ├── NanningSUHI/                # onedir 目录
     │   ├── NanningSUHI             # 可执行文件
     │   ├── resources/              # 模型与样例
-    │   │   ├── final_model.joblib
+    │   │   ├── model_params.json
     │   │   ├── sample_input.csv
     │   │   └── sample_batch.csv
     │   └── _internal/              # Python 运行时与依赖
@@ -78,7 +78,36 @@ pyinstaller packaging/app_macos.spec --noconfirm
 
 ### 验证要点
 
-启动后应看到主窗口，四个标签页。**直接点"开始评估"应显示约 21.4 °C / 中风险**——若显示 50 °C 左右或报错，说明模型资源未正确打包。
+启动后应看到主窗口，四个标签页。**直接点"开始评估"应显示约 21.9 °C / 中风险**——若显示 50 °C 左右或报错，说明模型资源未正确打包。
+
+### 自动化验证（推荐）
+
+光看窗口能不能打开是不够的 —— 必须验证**打包后的程序真的能算出预测值**。
+项目提供了验证脚本：
+
+```bash
+python packaging/verify_build.py "dist/NanningSUHI.app/Contents/MacOS/NanningSUHI"
+```
+
+它以上子进程方式带 `--selftest` 参数启动打包好的程序（不创建窗口），
+依次检查「模型加载 → 读取样例 → 单点预测 → 批量预测 → 特征贡献 → 图表后端」，
+全部通过时输出：
+
+```
+[1] 模型加载成功  特征 33 个
+[2] 读取样例 sample_input.csv，3 行
+[3] 单点预测成功  21.93 °C  风险=中  裁剪=False
+[4] 批量预测成功  3 条
+[5] 特征贡献计算 ...
+    截距 25.45，Top1 temperature_2m_mean
+[6] matplotlib 后端 TkAgg
+SELFTEST-PASS
+✓ 打包产物验证通过：模型可加载、预测可执行
+```
+
+> 这个脚本的价值在于：它验证的是 `dist/` 里的**打包产物**，而不是源码。
+> 源码能跑不代表打包后能跑 —— 缺一个 hiddenimport 就会在用户机器上炸，
+> 而窗口照常能打开。实测本项目的打包就曾在第 [6] 步报 `No module named 'PIL'`。
 
 ---
 
@@ -106,11 +135,11 @@ create-dmg \
   --icon "NanningSUHI.app" 150 190 \
   --app-drop-link 450 190 \
   --no-internet-enable \
-  "dist/NanningSUHI_Setup_v1.0.dmg" \
+  "dist/NanningSUHI-1.0.dmg" \
   "dist/NanningSUHI.app"
 ```
 
-产物：`dist/NanningSUHI_Setup_v1.0.dmg`
+产物：`dist/NanningSUHI-1.0.dmg`
 
 **参数说明**：
 
@@ -137,18 +166,18 @@ ln -s /Applications /tmp/dmg_stage/Applications
 hdiutil create -volname "南宁地表热环境评估" \
   -srcfolder /tmp/dmg_stage \
   -ov -format UDZO \
-  "dist/NanningSUHI_Setup_v1.0.dmg"
+  "dist/NanningSUHI-1.0.dmg"
 ```
 
 `-format UDZO` 表示压缩格式，可有效控制体积。
 
-产物同样在 `dist/NanningSUHI_Setup_v1.0.dmg`。
+产物同样在 `dist/NanningSUHI-1.0.dmg`。
 
 ### 3.4 验证 dmg
 
 ```bash
 # 挂载查看
-open dist/NanningSUHI_Setup_v1.0.dmg
+open NanningSUHI-1.0.dmg
 ```
 
 应看到窗口中有应用图标和「应用程序」文件夹链接。把应用拖进去，再从「启动台」启动验证。
@@ -169,7 +198,7 @@ hdiutil detach "/Volumes/南宁地表热环境评估"
 | 双击打开安装向导 | ⚠️ 改为拖拽安装 | `.dmg` 是 macOS 标准安装方式，无"向导"概念 |
 | 允许选择安装位置 | ✅ | 用户可将 .app 拖到任意文件夹；拖到「应用程序」为默认推荐 |
 | 允许创建桌面快捷方式 | ✅ | 用户可从「应用程序」把图标拖到桌面，或用「启动台」 |
-| 安装包小于 100 MB | 见下节 | |
+| 安装包小于 100 MB | ✅ **21 MB**（.dmg）/ 43 MB（.app） | 见第五、体积控制 |
 | 配有打包说明 | ✅ 本文件 | |
 
 > **平台差异说明**：macOS 的 `.dmg` 安装方式与 Windows 的 `.msi` 向导理念不同——macOS 生态惯例是"拖拽安装"，系统不提供安装路径选择对话框。本项目的 `.dmg` 已放入 `Applications` 符号链接，用户拖入即安装到系统应用目录，也可拖到其他位置。Windows 版本的可选路径与快捷方式向导实现见 `packaging/installer.iss`。
@@ -182,17 +211,19 @@ hdiutil detach "/Volumes/南宁地表热环境评估"
 
 ```bash
 du -sh dist/NanningSUHI.app
-ls -lh dist/NanningSUHI_Setup_v1.0.dmg
+ls -lh dist/NanningSUHI-1.0.dmg
 ```
 
 要求安装程序 **< 100 MB**。若超出：
 
 1. **在干净的虚拟环境中打包**（推荐做法）。不要用装了 Anaconda 或其他大包的环境，否则会把无关库一起打进去。
-2. **确认 `excludes` 生效**：`app_macos.spec` 已排除 scipy、PyQt、jupyter、pytest 等。
+2. **确认 `excludes` 生效**：`app_macos.spec` 已排除 **sklearn、scipy、pandas、joblib**、PyQt、jupyter、pytest 等。本软件运行时只需 numpy + matplotlib，模型以 JSON 参数形式由 `model_numpy.py` 计算，因此不必带上整个数据科学栈。
 3. **删除中间文件**：`build/` 目录可删，不影响产物。
 4. **dmg 用压缩格式**：`-format UDZO`。
 
-参考体积：本项目模型仅 3.6 KB，主要体积来自 numpy / pandas / matplotlib / scikit-learn，正常在 80–150 MB 之间。若超出 100 MB，可进一步从 `excludes` 中排除 `matplotlib.tests`、`pandas.io.clipboard` 等子模块。
+参考体积：本项目实测 `.app` 为 **43 MB**、`.dmg` 为 **21 MB**，主要体积来自 numpy 与 matplotlib。
+如果打出来超过 100 MB，基本可以断定 sklearn/scipy 又被带进去了——检查 spec 的 `excludes`，
+并确认代码里没有任何 `import sklearn` / `import pandas` / `import scipy`。
 
 ---
 
@@ -200,10 +231,11 @@ ls -lh dist/NanningSUHI_Setup_v1.0.dmg
 
 | 现象 | 原因 | 解决 |
 |---|---|---|
-| 启动报"找不到模型文件" | `resources/` 未打入 | 检查 `dist/NanningSUHI/resources/final_model.joblib` 是否存在；确认 spec 的 `datas` 三项都在 |
+| 启动报"找不到模型文件" | `resources/` 未打入 | 检查 `dist/NanningSUHI/resources/model_params.json` 是否存在；确认 spec 的 `datas` 三项都在 |
 | 双击无反应 | 无控制台看不到错误 | 用命令行 `./dist/NanningSUHI/NanningSUHI` 运行看输出 |
 | 提示"无法验证开发者" | macOS Gatekeeper | 右键 → 打开；或 `xattr -cr dist/NanningSUHI.app` |
-| 报 `ModuleNotFoundError: sklearn` | 隐式导入未收集 | 把报错模块名加入 spec 的 `hiddenimports` |
+| 报 `ModuleNotFoundError: PIL` | 误把 PIL 排除了 | `matplotlib.colors` 导入时硬依赖 PIL，必须从 `excludes` 中移除 `PIL` |
+| 报 `ModuleNotFoundError: sklearn` | 旧版代码残留 | 现在不该出现；检查是否有文件还在 `import sklearn` |
 | Tk 相关报错 | 系统 Python 的 Tk 版本差异 | 用 Homebrew 的 python3 建虚拟环境，其 Tk 更完整 |
 | 打包体积过大 | 环境不干净 | 用全新 venv 只装必要依赖 |
 
@@ -216,7 +248,7 @@ ls -lh dist/NanningSUHI_Setup_v1.0.dmg
 cd 04-软件交付
 python3 -m venv venv_build && source venv_build/bin/activate
 pip install -i https://pypi.tuna.tsinghua.edu.cn/simple \
-    numpy pandas scikit-learn matplotlib joblib pyinstaller
+    numpy matplotlib pyinstaller
 
 # 2. 构建 .app
 pyinstaller packaging/app_macos.spec --noconfirm
@@ -230,14 +262,14 @@ brew install create-dmg && create-dmg \
   --icon "NanningSUHI.app" 150 190 \
   --app-drop-link 450 190 \
   --no-internet-enable \
-  "dist/NanningSUHI_Setup_v1.0.dmg" "dist/NanningSUHI.app"
+  "dist/NanningSUHI-1.0.dmg" "dist/NanningSUHI.app"
 
 # 或
 rm -rf /tmp/dmg_stage && mkdir -p /tmp/dmg_stage
 cp -R dist/NanningSUHI.app /tmp/dmg_stage/ && ln -s /Applications /tmp/dmg_stage/Applications
 hdiutil create -volname "南宁地表热环境评估" -srcfolder /tmp/dmg_stage \
-  -ov -format UDZO "dist/NanningSUHI_Setup_v1.0.dmg"
+  -ov -format UDZO "dist/NanningSUHI-1.0.dmg"
 
 # 5. 检查体积
-ls -lh dist/NanningSUHI_Setup_v1.0.dmg
+ls -lh dist/NanningSUHI-1.0.dmg
 ```

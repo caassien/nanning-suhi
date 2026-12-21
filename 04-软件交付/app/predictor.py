@@ -1,28 +1,24 @@
 """核心预测逻辑：与 GUI 解耦，便于单独测试。
 
-模型来自指南三的岭回归（alpha=100）+ 日期趋势特征。
+依赖只有 Python 标准库 + numpy。
+不使用 sklearn / scipy / pandas —— 模型是「标准scaler + 线性回归」，
+用 numpy 直接算即可，结果与 sklearn 逐位一致（见 model_numpy.py）。
+
+模型来自 03-建模实验 的岭回归（alpha=100）+ 日期趋势特征。
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-import joblib
-import numpy as np
-import pandas as pd
+import model_numpy as M
 
 APP_DIR = Path(__file__).resolve().parent
-# 优先用随程序打包的模型；其次回退到开发目录（03-建模实验）里的原始模型
-BUNDLE_CANDIDATES = [
-    APP_DIR / "resources" / "final_model.joblib",
-    APP_DIR.parent / "models" / "final_model.joblib",
-    APP_DIR.parent.parent / "03-建模实验" / "models" / "final_model.joblib",
-]
 
 # 地类编码（ESA WorldCover）
 LANDCOVER_CLASSES = [
@@ -66,10 +62,7 @@ FEATURE_LABELS = {
     "_doy": "年积日",
 }
 
-# 热风险分级：基于预测 LST 的绝对阈值
-# 阈值参考南宁旱季实际地表温度分布（ds_A 训练集分位数：
-# 10% 分位 21.4°C，中位数 24.3°C，90% 分位 27.5°C），
-# 并按对人体热危害的常识做等距划分。
+# 热风险分级
 RISK_LEVELS = [
     (20.0, "低", "#2e7d32", "地表温度较低，热风险小"),
     (23.0, "中", "#f9a825", "地表温度中等，注意午后户外活动"),
@@ -77,13 +70,11 @@ RISK_LEVELS = [
     (99.0, "极高", "#c62828", "地表温度很高，存在明显热风险"),
 ]
 
-# 训练集目标值的合理区间（ds_A：min 12.25, max 34.35 °C）。
-# 线性模型在多特征同时偏离训练分布时会外推出荒谬结果
-# （实测出现过 49.92 °C），必须做输出裁剪。
+# 训练集目标值范围，用于输出裁剪
 TRAIN_TARGET_MIN = 12.25
 TRAIN_TARGET_MAX = 34.35
 
-# 关键输入的训练取值范围，超出时警告用户
+# 关键输入的训练取值范围
 INPUT_RANGES = {
     "temperature_2m_max": (16.0, 33.1),
     "temperature_2m_min": (2.0, 26.0),
@@ -93,9 +84,22 @@ INPUT_RANGES = {
     "elev_mean": (65.8, 403.4),
 }
 
+ModelError = M.ModelError
+
+
+def load_model():
+    """加载模型参数（纯 JSON + numpy）。"""
+    return M.load_params()
+
+
+def risk_level(lst_c):
+    for threshold, name, color, desc in RISK_LEVELS:
+        if lst_c < threshold:
+            return name, color, desc
+    return RISK_LEVELS[-1][1], RISK_LEVELS[-1][2], RISK_LEVELS[-1][3]
+
 
 def check_input_range(record: dict) -> list[str]:
-    """检查输入是否超出训练数据范围，返回警告列表。"""
     warns = []
     for k, (lo, hi) in INPUT_RANGES.items():
         v = record.get(k)
@@ -112,8 +116,7 @@ def check_input_range(record: dict) -> list[str]:
     return warns
 
 
-def clip_prediction(value: float) -> tuple[float, bool]:
-    """把预测值裁剪到训练目标范围内。返回 (裁剪后值, 是否发生裁剪)。"""
+def clip_prediction(value: float):
     if value < TRAIN_TARGET_MIN:
         return TRAIN_TARGET_MIN, True
     if value > TRAIN_TARGET_MAX:
@@ -121,91 +124,45 @@ def clip_prediction(value: float) -> tuple[float, bool]:
     return value, False
 
 
-class ModelError(Exception):
-    """模型加载或预测失败。"""
-
-
-def find_bundle():
-    for p in BUNDLE_CANDIDATES:
-        if p.exists():
-            return p
-    return None
-
-
-def load_model():
-    p = find_bundle()
-    if p is None:
-        raise ModelError(
-            "找不到模型文件 final_model.joblib。\n"
-            "请确认安装目录下存在 resources/final_model.joblib。\n"
-            f"已尝试路径：\n" + "\n".join(f"  - {x}" for x in BUNDLE_CANDIDATES)
-        )
+def _doy_from_date(date_str):
     try:
-        bundle = joblib.load(p)
-    except Exception as exc:  # noqa: BLE001
-        raise ModelError(f"模型文件损坏，无法读取：{exc}") from exc
-    for key in ("model", "features"):
-        if key not in bundle:
-            raise ModelError(f"模型文件缺少必要字段：{key}")
-    bundle["_path"] = str(p)
-    return bundle
+        return datetime.strptime(str(date_str), "%Y-%m-%d").timetuple().tm_yday
+    except (ValueError, TypeError):
+        return 330
 
 
-def risk_level(lst_c):
-    for threshold, name, color, desc in RISK_LEVELS:
-        if lst_c < threshold:
-            return name, color, desc
-    return RISK_LEVELS[-1][1], RISK_LEVELS[-1][2], RISK_LEVELS[-1][3]
+def build_vector(record: dict, params: dict):
+    """把一条记录转成与 params["features"] 对齐的数值向量。
 
-
-def prep_row(record: dict, features: list, median: dict | None = None) -> pd.DataFrame:
-    """把一条记录整理成模型输入。
-
-    自动补年积日。缺失字段用**模型训练时的中位数**填补（不是 0），
-    并返回缺失字段列表供界面提示。
-
-    为什么必须用训练中位数：模型是在完整特征上训练的，
-    用 0 填补会让植被比例、气温等特征偏离真实分布，
-    实测会导致预测偏低 4-5 °C。
+    缺失字段用训练中位数填补（不是 0），并返回缺失字段列表。
     """
+    feats = params["features"]
+    med = params.get("impute_median") or {}
+
     row = dict(record)
-    date = row.get("date")
-    if "_doy" in features and "_doy" not in row:
-        try:
-            row["_doy"] = datetime.strptime(
-                str(date), "%Y-%m-%d").timetuple().tm_yday
-        except (ValueError, TypeError):
-            row["_doy"] = 330  # 缺失时用 11 月末典型值
+    if "_doy" in feats and "_doy" not in row:
+        row["_doy"] = _doy_from_date(row.get("date"))
 
-    def is_missing(v):
-        if v is None:
-            return True
-        if isinstance(v, float) and math.isnan(v):
-            return True
-        try:
-            return bool(pd.isna(v))
-        except (TypeError, ValueError):
-            return False
-
-    missing = [f for f in features if is_missing(row.get(f))]
-    filled = {}
-    for f in features:
+    missing = []
+    values = []
+    for f in feats:
         v = row.get(f)
-        if is_missing(v):
-            if median and f in median and not pd.isna(median[f]):
-                v = median[f]
-            else:
-                v = 0.0
-        filled[f] = float(v)
-    X = pd.DataFrame([filled], columns=features)
-    return X, missing
+        if v is None or (isinstance(v, float) and math.isnan(v)):
+            missing.append(f)
+            v = med.get(f, 0.0)
+        try:
+            values.append(float(v))
+        except (TypeError, ValueError):
+            missing.append(f)
+            values.append(float(med.get(f, 0.0)))
+    return values, missing
 
 
 def predict_one(bundle, record: dict) -> dict:
     feats = bundle["features"]
-    X, missing = prep_row(record, feats, bundle.get("impute_median"))
+    values, missing = build_vector(record, bundle)
     try:
-        raw = float(bundle["model"].predict(X)[0])
+        raw = M.predict_raw(bundle, values)
     except Exception as exc:  # noqa: BLE001
         raise ModelError(f"模型预测失败：{exc}") from exc
 
@@ -229,46 +186,82 @@ def predict_one(bundle, record: dict) -> dict:
     }
 
 
-def predict_batch(bundle, df: pd.DataFrame) -> pd.DataFrame:
-    """批量预测。返回原表 + 预测列 + 风险等级。"""
-    feats = bundle["features"]
-    med = bundle.get("impute_median")
-    out = df.copy()
-    rows = []
-    for _, r in out.iterrows():
-        rec = {f: (None if pd.isna(r.get(f)) else r.get(f)) for f in feats}
-        rows.append(prep_row(rec, feats, med)[0])
-    X = pd.concat(rows, ignore_index=True)
-    raw = bundle["model"].predict(X)
-    clipped = np.array([clip_prediction(float(v))[0] for v in raw])
-    out["预测LST_C"] = np.round(clipped, 2)
-    out["热风险"] = [risk_level(v)[0] for v in clipped]
-    out["原始输出"] = np.round(raw, 2)
-    out["已裁剪"] = [bool(clip_prediction(float(v))[1]) for v in raw]
+def predict_rows(bundle, rows: list[dict]) -> list[dict]:
+    """批量预测。返回每条记录的预测结果字典。"""
+    out = []
+    for rec in rows:
+        values, _ = build_vector(rec, bundle)
+        raw = M.predict_raw(bundle, values)
+        lst, clipped = clip_prediction(raw)
+        level, _, _ = risk_level(lst)
+        out.append({
+            "预测LST_C": round(lst, 2),
+            "热风险": level,
+            "原始输出": round(raw, 2),
+            "已裁剪": clipped,
+        })
     return out
 
 
-def feature_contributions(bundle, record: dict):
-    """线性模型的可解释性：系数 × 特征值 = 该特征的贡献。
+def feature_contributions(bundle, record: dict, topn: int = 10):
+    """逐特征贡献，返回 ([(特征, 贡献)], 截距)。"""
+    values, _ = build_vector(record, bundle)
+    return M.feature_contributions(bundle, values, topn), bundle["intercept"]
 
-    这是扩展功能之一，让用户看到"为什么预测出这个温度"。
+
+# ----------------------------------------------------------------------
+# CSV 读写（用标准库 csv，不依赖 pandas）
+# ----------------------------------------------------------------------
+def read_csv(path) -> tuple[list[str], list[dict]]:
+    """读取 CSV，自动尝试 UTF-8 与 GBK。
+
+    返回 (列名列表, 行字典列表)。失败时抛 ValueError。
     """
-    feats = bundle["features"]
-    model = bundle["model"]
-    X, _ = prep_row(record, feats, bundle.get("impute_median"))
-    est = model
-    if hasattr(model, "named_steps"):
-        est = list(model.named_steps.values())[-1]
-        # 用 pipeline 的 scaler 变换后再乘系数
-        scaler = model.named_steps.get("s")
-        Xs = scaler.transform(X) if scaler is not None else X
-    else:
-        Xs = X
-    coef = np.ravel(est.coef_)
-    vals = np.ravel(Xs)
-    contrib = coef * vals
-    s = pd.Series(contrib, index=feats).sort_values(key=abs, ascending=False)
-    return s.head(10), float(np.ravel(est.intercept_)[0])
+    path = Path(path)
+    last_err = None
+    for enc in ("utf-8-sig", "utf-8", "gbk"):
+        try:
+            with open(path, newline="", encoding=enc) as fh:
+                sample = fh.read(4096)
+                fh.seek(0)
+                try:
+                    dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t")
+                except csv.Error:
+                    dialect = csv.excel
+                reader = csv.DictReader(fh, dialect=dialect)
+                rows = list(reader)
+                if reader.fieldnames is None:
+                    raise ValueError("文件没有表头行")
+                return list(reader.fieldnames), rows
+        except UnicodeDecodeError as exc:
+            last_err = exc
+            continue
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError(f"无法解析该文件：{exc}") from exc
+    raise ValueError(f"文件编码无法识别：{last_err}")
+
+
+def write_csv(path, fieldnames: list[str], rows: list[dict]):
+    with open(path, "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, fieldnames=fieldnames)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def coerce_row(row: dict) -> dict:
+    """把 CSV 里的字符串转成数值（能转就转，转不了保留原值）。"""
+    out = {}
+    for k, v in row.items():
+        if k is None:
+            continue
+        if v is None or v == "":
+            out[k] = None
+            continue
+        try:
+            out[k] = float(v)
+        except (TypeError, ValueError):
+            out[k] = v
+    return out
 
 
 # ----------------------------------------------------------------------
