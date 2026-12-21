@@ -13,13 +13,72 @@
 
 | 路线 | 需要什么 | 耗时 | 适合场景 |
 |---|---|---|---|
-| **A. Windows 机器上打包** | 一台 Windows 电脑 | 10 分钟 | 有 Windows 电脑（推荐） |
-| **B. 学校机房 / 同学电脑** | 同上，借用即可 | 20 分钟 | 自己没 Windows 电脑 |
-| **C. 只交源码** | 无 | 1 分钟 | 老师只要求看代码，不要求可执行文件 |
+| **A. GitHub 云端构建** | 只要浏览器 | 3 分钟 | **推荐**，不用碰任何 Windows 电脑 |
+| **B. Windows 机器上打包** | 一台 Windows 电脑 | 10 分钟 | 离线 / 没网络时 |
+| **C. 只交源码** | 无 | 1 分钟 | 老师只要求看代码 |
 
 ---
 
-## 路线 A：在 Windows 上打包（推荐）
+## 路线 A：GitHub 云端构建（推荐，最简单）
+
+仓库里已配好 GitHub Actions 工作流，**用微软的 Windows 服务器替你打包**，
+你只需要点几下鼠标，不用装 Python、不用开 Windows 电脑。
+
+### 步骤
+
+**第 1 步**：浏览器打开仓库
+
+<https://github.com/caassien/nanning-suhi>
+
+**第 2 步**：点顶部 **Actions** 标签
+
+**第 3 步**：左侧选 **「构建 Windows 版本」**
+
+**第 4 步**：右侧点 **Run workflow** → 绿色按钮确认
+
+**第 5 步**：等 2–3 分钟，页面刷新，出现绿色 ✓
+
+**第 6 步**：点进这次运行，拉到页面最底部 **Artifacts** 区域，下载
+
+```
+NanningSUHI-Windows.zip            ← 可执行程序（必需）
+NanningSUHI-Windows-Setup.zip      ← 安装程序（如果有，加分项）
+```
+
+**第 7 步**：解压 `NanningSUHI-Windows.zip`，得到：
+
+```
+NanningSUHI\
+├── NanningSUHI.exe      ← 双击运行
+└── _internal\           ← 依赖库，不能删
+```
+
+拷到 U 盘带去机房即可，**机房电脑不需要装 Python**。
+
+> ⚠️ **必须整个 `NanningSUHI` 文件夹一起拷**，只拷 exe 会启动失败。
+
+### 这个工作流做了什么
+
+工作流文件在 [.github/workflows/build-windows.yml](../.github/workflows/build-windows.yml)，
+在 `windows-latest` 环境里依次执行：
+
+1. 装 Python 3.11
+2. 装 numpy / matplotlib / pyinstaller
+3. **源码自检** —— 必须 `SELFTEST-PASS`
+4. PyInstaller 打包
+5. **打包产物自检** —— 验证的是 exe，不是源码
+6. 上传 artifact
+7. 顺便用 Inno Setup 做安装程序（可选，失败不影响 exe）
+
+这两道自检的意义：如果源码有问题，第 3 步就停；如果打包漏了依赖，
+第 5 步会抓到。本项目就曾在打包后才暴露 `No module named 'scipy'`
+和图表中文变方块的问题——那时窗口照常能打开，肉眼根本看不出来。
+
+---
+
+---
+
+## 路线 B：在 Windows 机器上打包
 
 ### 前提
 
@@ -176,7 +235,7 @@ python packaging\verify_build.py "dist\NanningSUHI\NanningSUHI.exe"
 
 ---
 
-## 路线 C：只交源码（如果老师接受）
+## 路线 C：只交源码
 
 如果老师只要能看代码，不需要 exe，那交 zip 就行，里面有完整源码与文档。
 

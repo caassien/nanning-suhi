@@ -55,3 +55,6 @@ dist/
 *.dmg
 *.app/
 venv_build/
+
+# Windows 编译产物（90MB，由 GitHub Actions 生成，交付时放进压缩包）
+04-软件交付/Windows版/

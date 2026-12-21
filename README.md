@@ -118,9 +118,18 @@ python src/step2_compare.py    # 模型比较
 python src/run_all_steps.py    # 调参、改进、测试、保存
 ```
 
-### 打包成 Windows 安装程序
+### 两个平台的成品
 
-见 [04-软件交付/README.md](04-软件交付/README.md)。需要在 Windows 上执行，PyInstaller 不支持跨平台编译。
+| 平台 | 位置 | 用法 |
+|---|---|---|
+| **Windows** | `04-软件交付/Windows版/NanningSUHI/` | 双击 `NanningSUHI.exe`，机房电脑无需装 Python |
+| **macOS** | `04-软件交付/NanningSUHI-1.0.dmg` | 拖入「应用程序」 |
+
+Windows 版由 GitHub Actions 在微软的 Windows 服务器上编译（PyInstaller 不支持交叉编译），已通过打包产物自检。
+
+> ⚠️ Windows 版**必须整个 `NanningSUHI` 文件夹一起拷**，只拷 exe 会启动失败。
+
+重新构建的方法见 [04-软件交付/打包说明_Windows.md](04-软件交付/打包说明_Windows.md)。
 
 ---
 
