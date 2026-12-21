@@ -28,11 +28,17 @@ except Exception:  # noqa: BLE001
 
 
 FONT_CANDIDATES = (
-    "Microsoft YaHei",     # Windows
-    "PingFang SC",         # macOS 简体中文首选
-    "Hiragino Sans GB",    # macOS 备选
+    # Windows
+    "Microsoft YaHei",     # 微软雅黑，Win7 以后自带
+    "SimHei",              # 黑体，老系统与部分精简版才有
+    "SimSun",              # 宋体，兜底
+    # macOS
+    "PingFang SC",         # 苹方，简体中文首选
+    "Hiragino Sans GB",    # 冬青黑体
     "Heiti SC",
-    "Noto Sans CJK SC",    # Linux
+    # Linux / 通用
+    "Noto Sans CJK SC",
+    "WenQuanYi Micro Hei",
     "Arial Unicode MS",
 )
 
@@ -789,6 +795,12 @@ def selftest() -> int:
     由环境变量 NANNING_SELFTEST=1 触发，供打包后验证使用。
     成功时向 stdout 打印 SELFTEST-PASS，方便脚本判定。
     """
+    # Windows 控制台默认 GBK，中文输出会乱码或抛 UnicodeEncodeError
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
     try:
         bundle = P.load_model()
         print(f"[1] 模型加载成功  特征 {len(bundle['features'])} 个")
@@ -836,8 +848,8 @@ def selftest() -> int:
                 ax = fig.add_subplot(111)
                 ax.set_title("热风险等级分布")
                 ax.set_xlabel("格点数量（个）")
-                fig.savefig(os.devnull if os.name != "nt" else "NUL",
-                            format="png")
+                # os.devnull 在 Windows 上是 "nul"，POSIX 上是 "/dev/null"
+                fig.savefig(os.devnull, format="png")
                 missing = [w for w in caught
                            if "missing from font" in str(w.message)]
             if missing:

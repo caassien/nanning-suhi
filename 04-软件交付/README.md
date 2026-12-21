@@ -58,10 +58,25 @@ python main.py
 
 ---
 
+> ### ⚠️ 想做成 Windows 版？
+>
+> 桌面上交付的 `NanningSUHI-1.0.dmg` 是 **macOS 专用**的，Windows 打不开。
+> PyInstaller 不支持跨平台编译，必须在 Windows 机器上重打一次。
+>
+> **一键做法**：在 Windows 上解压本项目，双击
+> `04-软件交付\packaging\build_windows.bat` 即可。
+>
+> 完整说明（含只交源码的方案、Inno Setup 制作安装程序）见
+> **[打包说明_Windows.md](打包说明_Windows.md)**。
+
+---
+
 ## 三、打包成 Windows 可执行程序
 
 > **重要说明**：本节流程必须在 **Windows** 机器上执行。
 > PyInstaller 不支持跨平台编译，在 macOS/Linux 上无法生成 Windows 的 `.exe`。
+> **推荐直接跑一键脚本 `packaging/build_windows.bat`**，本节的命令是它的展开版，
+> 便于理解每一步在做什么、出错时排查。
 >
 > **本项目实际在 macOS 上完成交付**，产物为 `NanningSUHI.app` 与 `NanningSUHI-1.0.dmg`（**33 MB**）。
 > macOS 打包流程见 [打包说明_macOS.md](打包说明_macOS.md)。

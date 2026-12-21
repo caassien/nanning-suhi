@@ -1,0 +1,182 @@
+# Windows 打包说明
+
+> **重要**：桌面上那个 `NanningSUHI-1.0.dmg` 是 **macOS 专用**的，Windows 打不开。
+> `.app` / `.dmg` 是苹果的格式，跟 Windows 的 `.exe` 完全不通用。
+> PyInstaller **不支持跨平台编译**——在 Mac 上打不出 Windows 的 exe，
+> 必须在 Windows 机器上重新打一次。
+
+本文给出三条路，按你的实际情况选。
+
+---
+
+## 路线对比
+
+| 路线 | 需要什么 | 耗时 | 适合场景 |
+|---|---|---|---|
+| **A. Windows 机器上打包** | 一台 Windows 电脑 | 10 分钟 | 有 Windows 电脑（推荐） |
+| **B. 学校机房 / 同学电脑** | 同上，借用即可 | 20 分钟 | 自己没 Windows 电脑 |
+| **C. 只交源码** | 无 | 1 分钟 | 老师只要求看代码，不要求可执行文件 |
+
+---
+
+## 路线 A：在 Windows 上打包（推荐）
+
+### 前提
+
+- Windows 10 / 11
+- 装 Python 3.9–3.12，**推荐 3.11**（兼容性最好）
+
+### 步骤
+
+**第 1 步：装 Python**
+
+到 <https://www.python.org/downloads/> 下载 Python 3.11，安装时**务必勾选**：
+
+```
+☑ Add python.exe to PATH
+```
+
+装完打开命令提示符（Win+R 输入 `cmd`）验证：
+
+```cmd
+python --version
+```
+
+应输出 `Python 3.11.x`。
+
+> 如果提示"不是内部或外部命令"，说明没勾 PATH。重新运行安装包，
+> 选 "Modify" → 勾上 "Add Python to environment variables"。
+
+**第 2 步：解压项目**
+
+把 `刁礼财2415070130_课程设计.zip` 解压到任意位置，比如：
+
+```
+D:\课程设计\刁礼财2415070130_课程设计\
+```
+
+> 路径**不要有空格和特殊符号**，也不要放在桌面（桌面路径含中文用户名可能出问题）。
+
+**第 3 步：双击打包脚本**
+
+进入 `04-软件交付\` 目录，双击：
+
+```
+packaging\build_windows.bat
+```
+
+脚本会自动完成：建虚拟环境 → 装依赖 → 源码自检 → 打包 → 验证产物。
+
+全程约 3–5 分钟（主要时间在下载依赖）。
+
+**第 4 步：拿到程序**
+
+```
+04-软件交付\dist\NanningSUHI\
+├── NanningSUHI.exe      ← 双击这个运行
+├── resources\
+│   ├── model_params.json
+│   ├── sample_input.csv
+│   └── sample_batch.csv
+└── _internal\           ← 依赖库，不能删
+```
+
+> ⚠️ **必须整个 `NanningSUHI` 文件夹一起拷走**，不能只拷 `NanningSUHI.exe`。
+> 这是 onedir 模式（作业要求不能打单文件），exe 依赖同目录的 `_internal`。
+
+**第 5 步：验证**
+
+双击 `NanningSUHI.exe`，窗口出现后直接点「开始评估」，应显示：
+
+```
+21.93 °C，热风险：中
+```
+
+切到「结果可视化」页，图表里的中文应正常显示（不是方块）。
+
+---
+
+## 制作安装程序（可选，加分项）
+
+作业要求"配有安装程序"的话，用 Inno Setup：
+
+**第 1 步**：下载安装 Inno Setup
+<https://jrsoftware.org/isdl.php>（免费）
+
+**第 2 步**：打开 `packaging\installer.iss`
+
+**第 3 步**：菜单 Build → Compile（或按 F9）
+
+**第 4 步**：产物在 `dist\NanningSUHI_Setup_v1.0.exe`
+
+这个安装包满足作业的全部要求：
+
+| 要求 | 实现 |
+|---|---|
+| 双击打开安装向导 | ✅ Inno Setup 标准向导 |
+| 允许选择安装位置 | ✅ `DisableDirPage=no` |
+| 允许创建桌面快捷方式 | ✅ `desktopicon` 任务，可选 |
+| 安装包 < 100 MB | ✅ 预期 30–40 MB |
+
+---
+
+## 路线 C：只交源码（如果老师接受）
+
+如果老师只要能看代码，不需要 exe，那交 zip 就行，里面有完整源码与文档。
+
+老师（或任何人）拿到后在 Windows 上运行：
+
+```cmd
+cd 04-软件交付
+pip install numpy matplotlib
+cd app
+python main.py
+```
+
+> **不需要装 sklearn / scipy / pandas**。模型已导出为 JSON 参数，
+> 用纯 numpy 计算，与 sklearn 结果差值 < 1e-14。
+
+---
+
+## 常见问题
+
+| 现象 | 原因 | 解决 |
+|---|---|---|
+| `'python' 不是内部或外部命令` | 装 Python 时没勾 PATH | 重装 Python，勾选 "Add python.exe to PATH" |
+| 双击 bat 一闪而过 | 脚本报错后窗口关闭 | 在 cmd 里手动运行 `packaging\build_windows.bat` 看报错 |
+| 打包时提示找不到 tkinter | Python 安装时没装 tcl/tk | 重装 Python，确保勾选 "tcl/tk and IDLE" |
+| 双击 exe 一闪而过 | GUI 程序无控制台，看不到错误 | 在 cmd 里运行 `dist\NanningSUHI\NanningSUHI.exe` 看报错 |
+| 界面中文变方块 | 系统缺中文字体 | 极罕见；`pick_font()` 会自动回退到 SimHei/SimSun |
+| **图表中文变方块** | matplotlib 字体没配 | 已由 `setup_matplotlib_fonts()` 处理；若仍异常，装「微软雅黑」字体 |
+| 杀毒软件报警 | PyInstaller 产物常见误报 | 加入白名单；spec 里已关闭 UPX 压缩以降低误报 |
+| 安装包超过 100 MB | 混进了 sklearn/scipy | 确认用 `packaging\app.spec`（已 exclude），别用别的 spec |
+
+---
+
+## 为什么必须在 Windows 上重新打包
+
+PyInstaller 的工作方式是：把**当前操作系统**的 Python 解释器、依赖库、
+以及平台相关的二进制文件（`.pyd` / `.dll` vs `.so` / `.dylib`）一起打包。
+
+所以：
+
+- 在 macOS 上打包 → 产出 `.app` / `.dmg`，只能在 Mac 跑
+- 在 Windows 上打包 → 产出 `.exe`，只能在 Windows 跑
+- **没有交叉编译**，官方文档明确说明不支持
+
+这不是本项目的问题，是 PyInstaller 的设计。要同时支持两个平台，
+只能在各自平台上各打一次包。
+
+---
+
+## 平台差异对照
+
+| 维度 | macOS（已完成） | Windows（本文） |
+|---|---|---|
+| 打包配置 | `packaging/app_macos.spec` | `packaging/app.spec` |
+| 产物格式 | `NanningSUHI.app` + `.dmg` | `NanningSUHI.exe` + `.exe` 安装包 |
+| 安装方式 | 拖入「应用程序」 | 安装向导（Inno Setup） |
+| 选安装位置 | 拖到任意文件夹 | ✅ 向导中可选 |
+| 桌面快捷方式 | 手动拖 | ✅ 可选创建 |
+| 体积 | 66 MB / 33 MB | 预期 30–40 MB |
+| 一键脚本 | `packaging/build_macos.sh`（见 README） | `packaging/build_windows.bat` |

@@ -41,9 +41,14 @@ def main():
 
     env = dict(os.environ)
     env["NANNING_SELFTEST"] = "1"
+    # 强制子进程输出 UTF-8：Windows 的 cmd 默认是 GBK(936)，
+    # 打包进去的中文会变成乱码，导致 "SELFTEST-PASS" 判断失败。
+    env["PYTHONIOENCODING"] = "utf-8"
+    env.setdefault("PYTHONUTF8", "1")
     try:
         proc = subprocess.run(
-            [str(exe), "--selftest"], env=env, capture_output=True, text=True, timeout=120
+            [str(exe), "--selftest"], env=env, capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=120
         )
     except subprocess.TimeoutExpired:
         print("✗ 程序超时未退出（120 秒）")
