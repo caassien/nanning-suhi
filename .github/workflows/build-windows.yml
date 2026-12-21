@@ -74,12 +74,20 @@ jobs:
           $size = (Get-ChildItem $dist -Recurse -File |
                    Measure-Object -Property Length -Sum).Sum / 1MB
           Write-Host ("总大小: {0:N1} MB" -f $size)
+
           if (-not (Test-Path (Join-Path $dist "NanningSUHI.exe"))) {
             Write-Error "没有生成 NanningSUHI.exe"
             exit 1
           }
-          if (-not (Test-Path (Join-Path $dist "resources/model_params.json"))) {
-            Write-Error "资源目录没有正确打包"
+          # PyInstaller 6.x 的 onedir 把 datas 放进 _internal\ 下，
+          # 不是和 exe 同级。两种位置都接受。
+          $resA = Join-Path $dist "_internal\resources\model_params.json"
+          $resB = Join-Path $dist "resources\model_params.json"
+          if ((Test-Path $resA) -or (Test-Path $resB)) {
+            Write-Host "✓ 模型资源已打包"
+          } else {
+            Write-Error "资源目录没有正确打包（找不到 model_params.json）"
+            Get-ChildItem $dist -Recurse -Filter "*.json" | Select-Object FullName
             exit 1
           }
 
