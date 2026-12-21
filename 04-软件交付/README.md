@@ -1,0 +1,223 @@
+# 04 - 软件交付：南宁城市地表热环境评估系统
+
+南宁地表热岛研究的桌面应用，预测指定格点的白天**地表温度（LST）**并给出热风险等级。
+
+**最终项目报告**：[项目报告.docx](../项目报告.docx)
+**代码仓库**：https://github.com/caassien/nanning-suhi
+
+---
+
+## 一、软件功能
+
+| 功能 | 说明 |
+|---|---|
+| **三种数据输入** | ① 手动录入表单　② 导入本地 CSV　③ 从 Open-Meteo 公开 API 实时获取 |
+| **模型预测** | 调用第三阶段训练的岭回归模型，输出地表温度 (°C) |
+| **四项可视化** | 热风险分布、建成度-温度散点、预测温度排序曲线、单点特征贡献 |
+| **热风险分级**（扩展） | 按预测温度划分低/中/高/极高四级 |
+| **特征贡献分析**（扩展） | 分解线性模型系数，解释每个特征的贡献（°C 当量） |
+| **批量预测与导出**（扩展） | 整表预测并导出带风险等级的 CSV |
+
+## 二、环境要求
+
+### 开发运行（源码方式）
+
+- Python 3.9 或以上
+- 依赖：
+
+```bash
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy pandas scikit-learn matplotlib joblib
+```
+
+### 运行
+
+```bash
+cd 04-软件交付/app
+python main.py
+```
+
+---
+
+## 三、打包成 Windows 可执行程序
+
+> **重要说明**：本节流程必须在 **Windows** 机器上执行。
+> PyInstaller 不支持跨平台编译，在 macOS/Linux 上无法生成 Windows 的 `.exe`。
+
+### 3.1 准备环境
+
+在 Windows 10/11 上，安装 Python 3.9–3.12（**推荐 3.11**，兼容性最好）：
+
+1. 从 https://www.python.org/downloads/ 下载并安装
+2. 安装时**勾选 "Add python.exe to PATH"**
+3. 打开命令提示符（cmd），验证：
+
+```cmd
+python --version
+```
+
+### 3.2 安装依赖
+
+```cmd
+cd 04-软件交付
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy pandas scikit-learn matplotlib joblib pyinstaller
+```
+
+> 用国内镜像，直连 PyPI 实测极慢。
+
+验证 PyInstaller 可用：
+
+```cmd
+pyinstaller --version
+```
+
+### 3.3 构建可执行程序（onedir 模式）
+
+作业要求**不能打包成单文件**，因此使用 `--onedir`（本项目的 `app.spec` 已按此配置写好）。
+
+```cmd
+pyinstaller packaging\app.spec --noconfirm
+```
+
+**产物位置**：
+
+```
+机器学习项目指南四/
+├── build/                      # 中间文件，可删除
+└── dist/
+    └── NanningSUHI/
+        ├── NanningSUHI.exe     # ← 主程序
+        ├── resources/          # 模型与样例数据
+        │   ├── final_model.joblib
+        │   ├── sample_input.csv
+        │   └── sample_batch.csv
+        ├── _internal/          # Python 运行时与依赖库（PyInstaller 6.x）
+        └── ...                 # 各类 .pyd / .dll
+```
+
+**验证启动**：双击 `dist\NanningSUHI\NanningSUHI.exe`，应打开主窗口。
+若报错，用命令行运行可看到控制台输出：
+
+```cmd
+cd dist\NanningSUHI
+NanningSUHI.exe
+```
+
+### 3.4 常见打包问题
+
+| 现象 | 原因 | 解决 |
+|---|---|---|
+| 启动报"找不到模型文件" | `resources/` 未被打进去 | 确认 `app.spec` 的 `datas` 中含 `final_model.joblib`；检查 `dist\NanningSUHI\resources\` 是否存在 |
+| 报 `ModuleNotFoundError: sklearn` | 隐式导入未收集 | `app.spec` 的 `hiddenimports` 已列出 sklearn 子模块，若仍缺失，把报错模块名加进去 |
+| 窗口一闪而过 | GUI 程序无控制台看不到错误 | 临时把 `EXE(...)` 的 `console=False` 改为 `True` 重新打包，看报错 |
+| 打包体积超过 100 MB | 装了多余的库 | `app.spec` 已 `excludes` 掉 scipy、PyQt、jupyter 等；可在打包用的虚拟环境中只装必要依赖，避免带上无关包 |
+| 杀毒软件误报 | PyInstaller 产物常见问题 | 已在 spec 中关闭 UPX 压缩可减少误报；仍有误报时添加白名单 |
+
+**体积控制建议**：在一个**干净的虚拟环境**中打包，只装上面列出的依赖，避免把开发环境里的其他大库一起打进去。
+
+```cmd
+python -m venv venv_build
+venv_build\Scripts\activate
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy pandas scikit-learn matplotlib joblib pyinstaller
+pyinstaller packaging\app.spec --noconfirm
+```
+
+---
+
+## 四、制作 Windows 安装程序
+
+使用 **Inno Setup 6**（免费、开源、支持中文向导）。
+
+### 4.1 安装 Inno Setup
+
+下载地址：https://jrsoftware.org/isdl.php
+下载 `innosetup-6.x.x.exe`，一路默认安装即可。
+
+### 4.2 编译安装脚本
+
+安装脚本已备好：`packaging/installer.iss`
+
+**方式一：图形界面**
+
+1. 双击打开 `packaging/installer.iss`（会由 Inno Setup 打开）
+2. 菜单 `Build` → `Compile`（或按 `Ctrl+F9`）
+3. 编译成功后提示 `Successful`
+
+**方式二：命令行**
+
+```cmd
+"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss
+```
+
+**产物**：`dist\NanningSUHI_Setup_v1.0.exe`
+
+### 4.3 安装向导已实现的两项要求
+
+| 作业要求 | 实现方式 | 脚本位置 |
+|---|---|---|
+| **允许用户选择安装位置** | `DisableDirPage=no` 启用"选择目标位置"页面 | `installer.iss` 的 `[Setup]` 段 |
+| **允许用户决定是否创建桌面快捷方式** | 定义 `desktopicon` 任务，默认勾选，用户可取消；快捷方式仅在勾选时创建 | `[Tasks]` 与 `[Icons]` 段 |
+
+此外还提供了：开始菜单快捷方式、安装完成立即运行、标准卸载程序、中文向导界面。
+
+### 4.4 验证安装程序
+
+1. 双击 `dist\NanningSUHI_Setup_v1.0.exe`
+2. 向导应依次出现：欢迎 → 选择安装位置（可改路径） → 附加任务（可取消桌面快捷方式） → 安装 → 完成
+3. 检查安装目录下存在 `NanningSUHI.exe` 与 `resources\final_model.joblib`
+4. 从开始菜单或桌面快捷方式启动，确认能正常打开
+
+### 4.5 体积检查
+
+```cmd
+dir dist\NanningSUHI_Setup_v1.0.exe
+```
+
+作业要求安装程序 **< 100 MB**。若超出：
+
+- 确认打包环境干净（见 3.4）；
+- 在 `app.spec` 的 `excludes` 中增加用不到的包；
+- 可考虑改用 `--exclude-module` 排除 `pandas.io.parsers` 之外不用的子模块。
+
+参考：本项目模型仅 3.6 KB，主要体积来自 numpy/pandas/matplotlib/scikit-learn，正常应在 60–90 MB。
+
+---
+
+## 五、目录结构
+
+```
+机器学习项目指南四/
+├── README.md                 # 本文件（完整打包步骤）
+├── app/
+│   ├── main.py               # 图形界面（tkinter）
+│   ├── predictor.py          # 预测逻辑（与界面解耦）
+│   └── resources/
+│       ├── final_model.joblib    # 训练好的模型
+│       ├── sample_input.csv      # 单点样例（3 条，含实测对照）
+│       └── sample_batch.csv      # 批量样例（120 条，覆盖城乡梯度）
+├── packaging/
+│   ├── app.spec              # PyInstaller 配置（onedir）
+│   └── installer.iss         # Inno Setup 安装脚本
+├── sample_data/              # 供用户直接使用的样例副本
+└── docs/
+    └── 用户手册.md            # 图文操作说明
+```
+
+## 六、样例文件位置
+
+安装后样例文件位于安装目录下：
+
+```
+<安装目录>\resources\sample_input.csv     # 单点样例
+<安装目录>\resources\sample_batch.csv     # 批量样例
+```
+
+软件内通过「载入样例文件」「载入内置样例」按钮可直接加载，无需手动找路径。
+
+## 七、网络数据来源
+
+「从 Open-Meteo 获取当日气象」使用公开 API，无需密钥：
+
+- 气象：`https://archive-api.open-meteo.com/v1/archive`
+- 空气质量：`https://air-quality-api.open-meteo.com/v1/air-quality`
+
+坐标为南宁市中心（22.817°N, 108.366°E）。需联网，无网络时会给出明确提示。

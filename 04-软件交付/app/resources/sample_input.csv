@@ -1,0 +1,4 @@
+grid_id,date,lc_built_frac,lc_tree_frac,lc_crop_frac,lc_water_frac,lc_grass_frac,lc_bare_frac,lc_shrub_frac,lc_wetland_frac,elev_mean,slope_mean,relief_m,temperature_2m_max,temperature_2m_min,temperature_2m_mean,wind_speed_10m_max,cloud_cover_mean,precipitation_sum,lst_day_c
+g021_016,2024-12-24,0.949,0.0248,0.0013,0.0064,0.0,0.0185,0.0,0.0,85.258,4.491,40.0,18.6,8.5,12.9,12.7,80,0.0,21.33
+g009_020,2024-12-24,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,153.469,13.18,86.0,18.6,8.5,12.9,12.7,80,0.0,18.15
+g007_034,2024-12-24,0.2006,0.5726,0.2044,0.0005,0.0147,0.0072,0.0,0.0,81.481,4.349,28.0,18.6,8.5,13.1,15.7,83,0.0,20.91

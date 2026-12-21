@@ -1,0 +1,513 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>项目报告 — 刁礼财 2415070130</title><style>
+body{margin:0 auto;padding:48px 56px;max-width:900px;color:#1a1a1a;
+font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+font-size:15px;line-height:1.85;}
+h1{font-size:25px;border-bottom:3px solid #0b5f8a;padding-bottom:12px;}
+h2{font-size:19px;margin:40px 0 14px;padding-left:11px;border-left:5px solid #0b5f8a;}
+h3{font-size:16px;margin:26px 0 10px;color:#243b53;}
+h4{font-size:14.5px;margin:20px 0 8px;color:#334e68;}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13px;display:block;overflow-x:auto;}
+th,td{border:1px solid #d8dee9;padding:8px 11px;text-align:left;vertical-align:top;}
+th{background:#f6f8fa;font-weight:600;white-space:nowrap;}
+tr:nth-child(even) td{background:#fbfcfd;}
+code{background:#eef2f6;padding:2px 5px;border-radius:3px;font-size:0.88em;
+font-family:"SF Mono",Menlo,Consolas,monospace;color:#0f4c75;}
+pre{background:#1f2933;color:#e6edf3;padding:16px 18px;border-radius:7px;
+overflow-x:auto;font-size:12.5px;line-height:1.6;}
+pre code{background:none;color:inherit;padding:0;}
+blockquote{margin:16px 0;padding:12px 16px;background:#fff8e6;
+border-left:4px solid #e6a23c;color:#5c4813;}
+img{max-width:100%;height:auto;margin:12px 0;border:1px solid #e3e8ee;border-radius:4px;}
+@media print{body{padding:0;font-size:11pt;} h2{page-break-after:avoid;}
+table,pre,img{page-break-inside:avoid;} @page{margin:16mm;}}
+</style></head>
+<body><h1>南宁城市地表热环境评估系统 —— 最终项目报告</h1>
+<p><strong>课程</strong>：《机器学习项目实战》
+<strong>姓名</strong>：刁礼财　　<strong>学号</strong>：2415070130
+<strong>项目仓库</strong>：https://github.com/caassien/nanning-suhi
+<strong>报告日期</strong>：2026-12-21</p>
+<hr />
+<h2>一、项目概述</h2>
+<h3>1.1 目标用户与应用场景</h3>
+<table>
+<thead>
+<tr>
+<th>目标用户</th>
+<th>应用场景</th>
+<th>要解决的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>城市规划人员</td>
+<td>绿地布局、通风廊道选址</td>
+<td>哪个街区最热？绿化投在哪里收益最大？</td>
+</tr>
+<tr>
+<td>公共卫生部门</td>
+<td>高温健康风险预警</td>
+<td>哪些区域居民高温暴露风险最高？</td>
+</tr>
+<tr>
+<td>环境研究者</td>
+<td>城市热环境监测</td>
+<td>地表温度的空间格局如何？受什么驱动？</td>
+</tr>
+</tbody>
+</table>
+<h3>1.2 核心问题</h3>
+<p>南宁属南亚热带季风气候，夏季高温高湿，城市热岛对居民健康影响显著。但<strong>热岛的空间分布无法靠少量气象站观测获得</strong>——气象站测的是离地 1.5 m 的气温，且站点稀疏；真正决定人体热暴露的是<strong>地表温度</strong>，它随下垫面（建筑、植被、水体）剧烈变化，需要 1 km 级空间分辨率的卫星观测。</p>
+<p>本项目构建了一个桌面应用，让非专业用户能：
+1. 输入一个格点的地表、地形、气象条件，得到该处<strong>白天地表温度</strong>的预测值；
+2. 批量评估一片区域，识别热风险高的格点；
+3. 理解预测依据（哪些因素在升温、哪些在降温）。</p>
+<h3>1.3 对照开题报告的落实情况</h3>
+<p>开题报告（实践一）确定了题目与四个实施方向，落实情况如下：</p>
+<table>
+<thead>
+<tr>
+<th>开题计划</th>
+<th>落实情况</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>研究南宁地表热岛强度</td>
+<td>✅ <strong>完成</strong></td>
+<td>实测城乡地表温差 1.73 °C</td>
+</tr>
+<tr>
+<td>使用至少 3 个数据源并自行采集</td>
+<td>✅ <strong>完成，实际 5 个</strong></td>
+<td>MODIS、WorldCover、NASADEM、Open-Meteo 气象、Open-Meteo 空气质量</td>
+</tr>
+<tr>
+<td>构建多套候选数据集并比较</td>
+<td>✅ <strong>完成</strong></td>
+<td>8 套候选集，选定 ds_A 为主方案</td>
+</tr>
+<tr>
+<td>比较多种机器学习方法</td>
+<td>✅ <strong>完成，实际 9 个</strong></td>
+<td>2 个参照 + 7 个机器学习模型</td>
+</tr>
+<tr>
+<td>形成可交付的软件</td>
+<td>✅ <strong>完成</strong></td>
+<td>Windows 桌面应用 + 安装程序</td>
+</tr>
+<tr>
+<td>计划采集 2024–2025 两年数据</td>
+<td>⚠️ <strong>部分完成</strong></td>
+<td>实际 2024 年 11–12 月共 10 个观测日</td>
+</tr>
+</tbody>
+</table>
+<h3>1.4 调整与未实现内容的原因及影响</h3>
+<p><strong>调整一：目标变量从「气温」改为「卫星地表温度」</strong></p>
+<p>开题阶段原本打算用气象再分析气温作为预测目标。实测发现：ERA5-Land 网格约 9 km，整个南宁建成区只占 1–2 个格点，<strong>控制高程后城乡气温差仅 +0.13 °C</strong>，落在噪声范围内。这说明用再分析气温研究此尺度的热岛在物理上不成立，因此改用 1 km 的 MODIS 地表温度。</p>
+<p><strong>影响</strong>：这是必要的修正，不是妥协。改用卫星数据后，同样控制高程，城乡温差达到 1.73 °C，信号才真正显现。这一步也成了项目的一个方法论贡献。</p>
+<p><strong>调整二：DEM 数据源从 Copernicus 换为 NASADEM</strong></p>
+<p>Copernicus DEM 的 COG 使用 TIFF 浮点预测器（<code>Predictor=3</code>），解压后需 GDAL 特有的逆预测步骤。纯标准库复现实测有约 70% 像元解出无效值。改用格式更简单的 NASADEM 后，有效格点从 625/2500 提升到 2450/2500，高程 65.8–403.4 m 全部合理。</p>
+<p><strong>影响</strong>：两者都是 30 m 全球 DEM，对本项目"控制地形混淆"的用途完全等效，不影响结论。</p>
+<p><strong>未实现一：时间跨度只有 11–12 月，未覆盖全年</strong></p>
+<p>原因是采集受 API 限流限制（Planetary Computer 对高频请求返回 HTTP 429），且雨季云掩蔽严重（实测 7 月最差一景 100 个抽样像元仅 5 个有效）。</p>
+<p><strong>影响</strong>：这直接导致两个后果——候选数据集中"旱季筛选"方案与全量方案完全相同（因为数据本来全在旱季）；最终模型仍残留 −0.70 °C 的季节外推偏差。若时间允许，补采旱季以外的数据能明显改善。</p>
+<p><strong>未实现二：Landsat 30 m 高分辨率数据未纳入</strong></p>
+<p>计划用于交叉验证与 NDVI/NDWI 特征，但因时间与限流原因未采集。</p>
+<p><strong>影响</strong>：缺少一个独立的数据源做验证，特征集里也没有植被指数。不过 WorldCover 的林地占比起了类似作用（相关性 −0.319，是最强降温因子）。</p>
+<hr />
+<h2>二、用户手册</h2>
+<h3>2.1 软件功能一览</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>手动录入</strong></td>
+<td>在表单填写地表覆盖、地形、气象共 17 项参数</td>
+</tr>
+<tr>
+<td><strong>导入本地 CSV</strong></td>
+<td>批量预测整表数据，自动校验列与格式</td>
+</tr>
+<tr>
+<td><strong>网络获取气象</strong></td>
+<td>从 Open-Meteo 公开 API 自动填入当日气象（无需密钥）</td>
+</tr>
+<tr>
+<td><strong>单点评估</strong></td>
+<td>输出预测地表温度 + 热风险等级 + 特征贡献</td>
+</tr>
+<tr>
+<td><strong>批量预测</strong></td>
+<td>整表预测，表格展示，可导出 CSV</td>
+</tr>
+<tr>
+<td><strong>四项可视化</strong></td>
+<td>热风险分布、建成度-温度散点、温度排序曲线、特征贡献图</td>
+</tr>
+<tr>
+<td><strong>热风险分级</strong>（扩展）</td>
+<td>低 / 中 / 高 / 极高四级，附健康提示</td>
+</tr>
+<tr>
+<td><strong>特征贡献分析</strong>（扩展）</td>
+<td>分解线性模型系数，给出每个特征的 °C 当量影响</td>
+</tr>
+<tr>
+<td><strong>样例一键载入</strong>（扩展）</td>
+<td>内置单点与批量样例，无需找文件路径</td>
+</tr>
+</tbody>
+</table>
+<h3>2.2 完整操作案例</h3>
+<p>以下用软件内置的<strong>城区样例</strong>演示完整流程。</p>
+<h4>步骤 1：启动软件</h4>
+<p>双击桌面快捷方式或开始菜单中的「南宁城市地表热环境评估系统」。</p>
+<p><img alt="图1 单点评估界面" src="04-软件交付/docs/figures/ui_predict.png" /></p>
+<p><em>图 1　软件主界面。左侧为参数输入区，右侧为结果区，顶部四个标签页分别对应单点评估、批量导入、结果可视化、关于。</em></p>
+<h4>步骤 2：载入样例数据</h4>
+<p>点击左下角「<strong>载入样例文件</strong>」。软件自动读取内置的 <code>sample_input.csv</code> 第一条记录，填入表单：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>观测日期</td>
+<td>2024-12-24</td>
+</tr>
+<tr>
+<td>格点编号</td>
+<td>g021_016</td>
+</tr>
+<tr>
+<td>建成区占比</td>
+<td>0.95</td>
+</tr>
+<tr>
+<td>林地占比</td>
+<td>0.02</td>
+</tr>
+<tr>
+<td>平均高程</td>
+<td>85.3 m</td>
+</tr>
+<tr>
+<td>日均气温</td>
+<td>12.9 °C</td>
+</tr>
+<tr>
+<td>日最高气温</td>
+<td>18.6 °C</td>
+</tr>
+<tr>
+<td>最大风速</td>
+<td>12.7 m/s</td>
+</tr>
+<tr>
+<td>平均云量</td>
+<td>80%</td>
+</tr>
+</tbody>
+</table>
+<p>这是南宁市青秀区建成度最高的一个格点，建成区占比 95%。</p>
+<h4>步骤 3：开始评估</h4>
+<p>点击「<strong>开始评估</strong>」，右侧结果区显示：</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>预测地表温度</strong></td>
+<td><strong>21.9 °C</strong></td>
+</tr>
+<tr>
+<td>热风险等级</td>
+<td>中</td>
+</tr>
+<tr>
+<td>健康提示</td>
+<td>地表温度中等，注意午后户外活动</td>
+</tr>
+</tbody>
+</table>
+<p>下方「特征贡献 Top5」列出各因素对预测值的贡献：</p>
+<table>
+<thead>
+<tr>
+<th>特征</th>
+<th>贡献（°C 当量）</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>短波辐射</td>
+<td>−4.411</td>
+<td>当日云量 80%，辐射弱，显著降温</td>
+</tr>
+<tr>
+<td>日均气温</td>
+<td>−2.154</td>
+<td>当日气温偏低（12.9 °C），降温</td>
+</tr>
+<tr>
+<td>日最低气温</td>
+<td>−1.428</td>
+<td>夜间冷（8.5 °C），白天升温起点低</td>
+</tr>
+<tr>
+<td>高程 10 分位</td>
+<td>+1.222</td>
+<td>地势略低，热量易聚集</td>
+</tr>
+<tr>
+<td>日最高气温</td>
+<td>−1.005</td>
+<td>当日最高仅 18.6 °C</td>
+</tr>
+</tbody>
+</table>
+<p><strong>这个结果合理吗？</strong> 该格点实测地表温度为 21.33 °C，预测 21.9 °C，误差 +0.60 °C。虽然是建成区核心，但当天云量大、气温低，所以地表温度并不高——模型正确捕捉了"气象条件主导"这一点。</p>
+<h4>步骤 4：批量预测一片区域</h4>
+<p>切到「<strong>批量导入</strong>」页，点击「<strong>载入内置样例</strong>」（120 个格点，覆盖城乡梯度）。</p>
+<p>软件逐条预测，表格显示格点、日期、建成度、气温、预测温度与风险等级。</p>
+<blockquote>
+<p>实测：该批量样例的预测值与实际观测的 MAE 为 <strong>1.93 °C</strong>，与建模阶段报告的 1.44 °C 处于同一量级（样例只用了 19 个字段，其余按训练中位数填补，故略有差距）。</p>
+</blockquote>
+<h4>步骤 5：查看可视化</h4>
+<p>切到「<strong>结果可视化</strong>」页，下拉框切换四种图表：</p>
+<p><img alt="图2 四项可视化" src="04-软件交付/docs/figures/ui_charts.png" /></p>
+<p><em>图 2　四项可视化。A：热风险等级分布（横轴为风险等级，纵轴为格点数量）；B：建成区占比与预测温度的关系（横轴 0–1 表示建成区比例，纵轴单位 °C）；C：预测温度排序曲线；D：单点特征贡献（红=升温，绿=降温）。</em></p>
+<p>从图 B 可以直观看到建成度与预测温度的正相关趋势；图 A 显示 120 个格点中「中」风险 91 个、「高」风险 29 个。</p>
+<h4>步骤 6：导出结果</h4>
+<p>在「批量导入」页点击「<strong>导出预测结果</strong>」，保存为 CSV。文件包含原始输入列加两列：<code>预测LST_C</code>（预测地表温度）与 <code>热风险</code>（等级）。</p>
+<h3>2.3 其他输入方式</h3>
+<p><strong>方式一：手动录入</strong></p>
+<p>直接在表单逐项填写。若填写有误（如文本、空值），点击评估时会弹出明确提示，列出具体哪几项有问题。</p>
+<p><strong>方式二：导入自己的 CSV</strong></p>
+<p>在「批量导入」页点击「<strong>导入 CSV 文件</strong>」。文件需含以下列（列名须一致）：</p>
+<pre><code>grid_id, date, lc_built_frac, lc_tree_frac, lc_crop_frac, lc_water_frac,
+lc_grass_frac, lc_bare_frac, lc_shrub_frac, lc_wetland_frac,
+elev_mean, slope_mean, relief_m,
+temperature_2m_max, temperature_2m_min, temperature_2m_mean,
+wind_speed_10m_max, cloud_cover_mean, precipitation_sum
+</code></pre>
+<p>软件会校验：
+- 列是否齐全（缺失时提示缺哪些）
+- <code>date</code> 格式是否为 <code>YYYY-MM-DD</code>
+- 数值列是否含非数值内容
+- 文件编码（UTF-8 失败时自动尝试 GBK）</p>
+<p>任何一项不通过都会弹出错误提示，不会静默失败。</p>
+<p><strong>方式三：从网络获取气象</strong></p>
+<p>在「单点评估」页填好日期，点击「<strong>从 Open-Meteo 获取当日气象</strong>」。软件调用公开 API，自动填入最高/最低/平均气温、风速、云量、降水。</p>
+<ul>
+<li>数据地址：<code>https://archive-api.open-meteo.com/v1/archive</code></li>
+<li>坐标：南宁市中心 22.817°N, 108.366°E</li>
+<li>无需密钥，需联网</li>
+<li>未来日期或无网络时会给出明确提示</li>
+</ul>
+<blockquote>
+<p>注意：地表覆盖与地形数据需由遥感影像处理得到，软件不做自动提取。网络获取只能填气象部分。</p>
+</blockquote>
+<h3>2.4 样例文件位置</h3>
+<p>安装后，样例文件位于安装目录下：</p>
+<pre><code>&lt;安装目录&gt;\resources\sample_input.csv     # 单点样例，3 条记录
+&lt;安装目录&gt;\resources\sample_batch.csv     # 批量样例，120 格点
+</code></pre>
+<p>软件内通过「载入样例文件」「载入内置样例」按钮直接加载，无需手动找路径。</p>
+<h3>2.5 安装说明</h3>
+<p>见 <a href="04-软件交付/README.md">04-软件交付/README.md</a>，包含从源码到安装程序的完整步骤。安装向导支持选择安装位置与是否创建桌面快捷方式。</p>
+<hr />
+<h2>三、项目总结</h2>
+<h3>3.1 完成情况</h3>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>交付物</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一、选题与采集</td>
+<td>开题报告 + 5 个数据源采集验证</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>二、数据集构建</td>
+<td>数据集报告 + 8 套候选集</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>三、建模实验</td>
+<td>建模报告 + 9 个模型比较 + 入选模型</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>四、软件交付</td>
+<td>桌面应用 + 打包脚本 + 安装程序</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键数据</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数据规模</td>
+<td>22 003 行 × 52 列，10 个观测日，1 587 个格点</td>
+</tr>
+<tr>
+<td>城乡地表温差</td>
+<td>1.73 °C（城区 25.81 vs 郊区 24.09）</td>
+</tr>
+<tr>
+<td>最强增温因子</td>
+<td>建成区占比（相关 +0.184）</td>
+</tr>
+<tr>
+<td>最强降温因子</td>
+<td>林地占比（相关 −0.319）</td>
+</tr>
+<tr>
+<td>模型测试集 RMSE</td>
+<td>1.44 °C</td>
+</tr>
+<tr>
+<td>模型空间解释力 R²_within</td>
+<td>0.627</td>
+</tr>
+<tr>
+<td>应用批量预测 MAE</td>
+<td>1.93 °C</td>
+</tr>
+</tbody>
+</table>
+<h3>3.2 主要难点与解决效果</h3>
+<p><strong>难点一：数据获取的工程障碍</strong></p>
+<p>Planetary Computer 对高频请求返回 HTTP 429，单景 MODIS 需多次 Range 请求。最初打开一个 COG 文件的元数据要 15.5 秒。</p>
+<p><strong>解决</strong>：把 header、IFD 与溢出值合并成尽量少的 HTTP 请求，降到 4 秒（提升 4 倍）；加 0.35 s 请求间隔与指数退避重试；把整幅影像读取改为只读研究区窗口。最终完成 10 个观测日共 22 617 行的采集。</p>
+<p><strong>难点二：跨季节外推下模型选型的反直觉结果</strong></p>
+<p>所有 6 种树模型（含 XGBoost、LightGBM）都远差于线性回归——岭回归 RMSE 1.95，随机森林 4.35。起初怀疑是调参问题，但把随机森林从 100 棵调到 300 棵、改了树深，只从 4.354 降到 4.278。</p>
+<p><strong>解决</strong>：识别出根因是<strong>树模型无法输出训练集目标范围之外的值</strong>（本训练集白天 LST 19.75–28.42 °C），而任务要外推到更冷的 12 月下旬。改用岭回归并加入日期趋势特征后，RMSE 从 1.952 降到 1.437，Bias 从 −1.478 减半到 −0.700。</p>
+<p><strong>难点三：评价指标掩盖了模型的真实能力</strong></p>
+<p>岭回归的整体 R² 只有 0.028，看起来像"完全没学到东西"。但那是被季节水平差主导了。</p>
+<p><strong>解决</strong>：设计 <code>R²_within</code> 指标——按观测日去均值后再算 R²，衡量"同一天内能否区分哪个格点更热"。该指标下岭回归达到 0.624，而两个参照方法恒为 0。这个指标的选择直接改变了项目的结论。</p>
+<p><strong>难点四：软件预测值严重偏低</strong></p>
+<p>应用初版预测比实测低 4–5 °C。</p>
+<p><strong>解决</strong>：定位到缺失特征被填 0，而模型训练时用的是中位数填补。把训练中位数一并存入模型包，缺失特征按中位数填补后，误差从 −4.95 °C 降到 +0.60 °C，批量 MAE 从 4.85 降到 1.93。</p>
+<h3>3.3 扩展功能及用途</h3>
+<table>
+<thead>
+<tr>
+<th>扩展功能</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>热风险分级</strong></td>
+<td>把连续的预测温度转成四档等级，非专业用户可直接理解；附健康行为建议</td>
+</tr>
+<tr>
+<td><strong>特征贡献分析</strong></td>
+<td>基于线性模型系数分解，显示每个特征的 °C 当量影响。让用户不仅知道"多热"，还知道"为什么"，这对规划决策更重要</td>
+</tr>
+<tr>
+<td><strong>实时气象接入</strong></td>
+<td>从 Open-Meteo 自动填充当日气象，避免手动查天气，降低使用门槛</td>
+</tr>
+<tr>
+<td><strong>批量预测与导出</strong></td>
+<td>支持整表处理并导出 CSV，可直接接入 GIS 做热力图</td>
+</tr>
+<tr>
+<td><strong>一键载入样例</strong></td>
+<td>内置样例随程序打包，用户无需找路径即可上手</td>
+</tr>
+</tbody>
+</table>
+<h3>3.4 现有局限</h3>
+<table>
+<thead>
+<tr>
+<th>局限</th>
+<th>具体表现</th>
+<th>影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>时间跨度不足</strong></td>
+<td>只有 2024 年 11–12 月，未覆盖夏季高温期</td>
+<td>模型残留 −0.70 °C 偏差；夏季极端高温的预测未经验证</td>
+</tr>
+<tr>
+<td><strong>城区样本偏少</strong></td>
+<td>测试集城区仅 183 条（6.4%），MAE 1.94 °C 高于郊区 1.55 °C</td>
+<td>热岛核心区精度有待提升</td>
+</tr>
+<tr>
+<td><strong>依赖同日气象</strong></td>
+<td>模型把当日气温、风速作为输入</td>
+<td>属"已知当天天气"场景，不能直接用于未来预报</td>
+</tr>
+<tr>
+<td><strong>地表属性解释力有限</strong></td>
+<td>地类特征未进重要性前十，R²_within 0.63</td>
+<td>仍有 37% 空间差异未解释，可能来自建筑高度、道路密度、人为热排放</td>
+</tr>
+<tr>
+<td><strong>需人工准备地表数据</strong></td>
+<td>软件不自动提取遥感地类与地形</td>
+<td>用户需自行准备，门槛较高</td>
+</tr>
+<tr>
+<td><strong>仅覆盖南宁</strong></td>
+<td>模型在南宁数据上训练</td>
+<td>用于其他城市需重新训练</td>
+</tr>
+</tbody>
+</table>
+<h3>3.5 后续改进方向</h3>
+<ol>
+<li><strong>补采数据</strong>：增加夏季与旱季数据，覆盖完整年周期，验证高温场景；</li>
+<li><strong>增加城区样本</strong>：加密建成区采样，提升热岛核心区精度；</li>
+<li><strong>引入新特征</strong>：建筑高度、道路密度、夜间灯光（人为热排放代理）；</li>
+<li><strong>尝试空间模型</strong>：地理加权回归或空间随机森林，显式建模空间非平稳性；</li>
+<li><strong>软件增强</strong>：接入在线地图做空间可视化，支持直接从遥感影像提取地表参数。</li>
+</ol>
+<hr />
+<h2>附：项目仓库结构</h2>
+<pre><code>项目仓库/
+├── README.md                # 项目标题与仓库地址
+├── 项目报告.docx             # 本报告
+├── 01-选题与采集/            # 开题报告、数据源验证
+├── 02-数据集构建/            # 质量检查、整合、EDA、8 套候选集
+├── 03-建模实验/              # 9 个模型比较、调参、改进、入选模型
+└── 04-软件交付/              # 桌面应用、打包脚本、打包说明
+</code></pre>
+<p>代码仓库：<strong>https://github.com/caassien/nanning-suhi</strong></p></body></html>
