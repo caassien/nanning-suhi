@@ -23,6 +23,17 @@
 ### 开发运行（源码方式）
 
 - Python 3.9 或以上
+- **macOS 上必须是带 Tk 8.6+ 的 Python**（系统自带 python3 是 Tk 8.5，会导致窗口空白）
+
+> 界面空白是 macOS 上最容易踩的坑：进程在跑、不报错、窗口也出来了，
+> 但里面什么都看不见。根因是系统 Python 绑定 Tk 8.5.9（2018 年版），
+> 在 macOS 15 之后有渲染缺陷。解决办法：
+> ```bash
+> brew install python@3.12 python-tk@3.12
+> /opt/homebrew/bin/python3.12 -c "import tkinter; print(tkinter.TkVersion)"  # 应 ≥ 8.6
+> ```
+> 详见 [打包说明_macOS.md](打包说明_macOS.md) 第一节。
+
 - 依赖：
 
 ```bash
@@ -34,7 +45,7 @@ pip install -i https://pypi.tuna.tsinghua.edu.cn/simple numpy matplotlib
 > `final_model.joblib` 导出为 `resources/model_params.json`，
 > 由 [app/model_numpy.py](app/model_numpy.py) 用纯 numpy 计算（与 sklearn 结果
 > 差值 < 1e-14）。因此 **运行时不需要 sklearn / scipy / pandas / joblib**，
-> 安装包体积也从 148 MB 降到 43 MB。
+> 安装包体积也从 148 MB 降到 33 MB。
 > 只有在重新训练模型时才需要完整的数据科学栈
 > （见 [03-建模实验/requirements.txt](../03-建模实验/)）。
 
@@ -52,7 +63,7 @@ python main.py
 > **重要说明**：本节流程必须在 **Windows** 机器上执行。
 > PyInstaller 不支持跨平台编译，在 macOS/Linux 上无法生成 Windows 的 `.exe`。
 >
-> **本项目实际在 macOS 上完成交付**，产物为 `NanningSUHI.app` 与 `NanningSUHI-1.0.dmg`（**21 MB**）。
+> **本项目实际在 macOS 上完成交付**，产物为 `NanningSUHI.app` 与 `NanningSUHI-1.0.dmg`（**33 MB**）。
 > macOS 打包流程见 [打包说明_macOS.md](打包说明_macOS.md)。
 > 下方的 Windows 流程与脚本 `packaging/app.spec`、`packaging/installer.iss` 一并保留，供有 Windows 环境时使用。
 
@@ -60,8 +71,8 @@ python main.py
 
 | 文件 | 体积 | 说明 |
 |---|---|---|
-| `dist/NanningSUHI.app` | 43 MB | 应用包，双击运行 |
-| `NanningSUHI-1.0.dmg` | **21 MB** | 安装镜像（压缩后），拖入「应用程序」即可 |
+| `dist/NanningSUHI.app` | **66 MB** | 应用包，双击运行 |
+| `NanningSUHI-1.0.dmg` | **33 MB** | 安装镜像（压缩后），拖入「应用程序」即可 |
 
 两份产物均已通过 `packaging/verify_build.py` 的**实机验证**：
 以子进程运行打包后的可执行文件，检查模型加载、单点预测、批量预测、
@@ -205,7 +216,7 @@ dir dist\NanningSUHI_Setup_v1.0.exe
 - 在 `app.spec` 的 `excludes` 中增加用不到的包；
 - 确认 `app.spec` 的 `excludes` 里 sklearn、scipy、pandas 都在（本项目运行时已不需要它们）。
 
-参考：本项目实测 macOS 打包后 `.app` 为 **43 MB**、`.dmg` 为 **21 MB**，
+参考：本项目实测 macOS 打包后 `.app` 为 **66 MB**、`.dmg` 为 **33 MB**，
 主要体积来自 numpy 与 matplotlib，远低于 100 MB 上限。
 
 ---

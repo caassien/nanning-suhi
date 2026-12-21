@@ -10,17 +10,51 @@
 
 | 项目 | 要求 |
 |---|---|
-| 操作系统 | macOS 10.15 (Catalina) 或以上 |
-| Python | 3.9 – 3.12（本项目验证于 3.9.6） |
+| 操作系统 | macOS 11 或以上 |
+| Python | **3.12（必须配 Tk 8.6+）** |
+| Tk | **8.6 或 9.x，不可用 8.5** |
 | 磁盘空间 | 约 1 GB（打包临时文件 + 产物） |
+
+### ⚠️ 务必使用带新版 Tk 的 Python
+
+这是本项目踩过的最深的坑，务必先看：
+
+**症状**：程序能启动、进程在跑、没有任何报错，但窗口里一片空白，
+什么控件都看不见。
+
+**原因**：macOS 自带的 Command Line Tools Python（`/Library/Developer/
+CommandLineTools/.../Python3.framework`）绑定的是 **Tk 8.5.9**，发布于
+2018 年。这个版本在 macOS 15 之后有已知的渲染缺陷——控件树其实已经
+完整建立（4 个标签页、18 个输入框都在），但一个都画不出来。
+
+**验证方法**：跑一个最小窗口，看能否显示
+
+```bash
+python3 -c "import tkinter; print(tkinter.TkVersion)"
+```
+
+- 输出 `8.5` → 一定会空白，必须换
+- 输出 `8.6` 或 `9.x` → 正常
+
+**解决办法**：用 Homebrew 的 Python（自带新版 Tk）
+
+```bash
+brew install python@3.12 python-tk@3.12
+/opt/homebrew/bin/python3.12 -c "import tkinter; print(tkinter.TkVersion)"
+# 应输出 9.1（或 8.6 以上）
+```
+
+> Homebrew 的 `python@3.x` 默认不包含 tkinter，必须**另外装
+> `python-tk@3.x`**，否则会报 `ModuleNotFoundError: No module named '_tkinter'`。
 
 ### 安装依赖
 
 ```bash
 cd 04-软件交付
 
-python3 -m venv venv_build
-source venv_build/bin/activate
+# 用 Homebrew 的 Python 建环境（不要用系统自带的 python3）
+/opt/homebrew/bin/python3.12 -m venv .venv312
+source .venv312/bin/activate
 
 pip install -i https://pypi.tuna.tsinghua.edu.cn/simple \
     numpy matplotlib pyinstaller
@@ -198,7 +232,7 @@ hdiutil detach "/Volumes/南宁地表热环境评估"
 | 双击打开安装向导 | ⚠️ 改为拖拽安装 | `.dmg` 是 macOS 标准安装方式，无"向导"概念 |
 | 允许选择安装位置 | ✅ | 用户可将 .app 拖到任意文件夹；拖到「应用程序」为默认推荐 |
 | 允许创建桌面快捷方式 | ✅ | 用户可从「应用程序」把图标拖到桌面，或用「启动台」 |
-| 安装包小于 100 MB | ✅ **21 MB**（.dmg）/ 43 MB（.app） | 见第五、体积控制 |
+| 安装包小于 100 MB | ✅ **33 MB**（.dmg）/ 66 MB（.app） | 见第五、体积控制 |
 | 配有打包说明 | ✅ 本文件 | |
 
 > **平台差异说明**：macOS 的 `.dmg` 安装方式与 Windows 的 `.msi` 向导理念不同——macOS 生态惯例是"拖拽安装"，系统不提供安装路径选择对话框。本项目的 `.dmg` 已放入 `Applications` 符号链接，用户拖入即安装到系统应用目录，也可拖到其他位置。Windows 版本的可选路径与快捷方式向导实现见 `packaging/installer.iss`。
@@ -221,7 +255,7 @@ ls -lh dist/NanningSUHI-1.0.dmg
 3. **删除中间文件**：`build/` 目录可删，不影响产物。
 4. **dmg 用压缩格式**：`-format UDZO`。
 
-参考体积：本项目实测 `.app` 为 **43 MB**、`.dmg` 为 **21 MB**，主要体积来自 numpy 与 matplotlib。
+参考体积：本项目实测 `.app` 为 **66 MB**、`.dmg` 为 **33 MB**，主要体积来自 numpy 与 matplotlib。
 如果打出来超过 100 MB，基本可以断定 sklearn/scipy 又被带进去了——检查 spec 的 `excludes`，
 并确认代码里没有任何 `import sklearn` / `import pandas` / `import scipy`。
 
@@ -233,6 +267,8 @@ ls -lh dist/NanningSUHI-1.0.dmg
 |---|---|---|
 | 启动报"找不到模型文件" | `resources/` 未打入 | 检查 `dist/NanningSUHI/resources/model_params.json` 是否存在；确认 spec 的 `datas` 三项都在 |
 | 双击无反应 | 无控制台看不到错误 | 用命令行 `./dist/NanningSUHI/NanningSUHI` 运行看输出 |
+| **窗口打开但一片空白** | **Tk 8.5 在新 macOS 的渲染缺陷** | 装 `python-tk@3.12`，用 Homebrew Python 3.12 重建。详见第一节 |
+| 界面出现方块/豆腐块 | 字体写死为 Windows 字体 | `pick_font()` 会按平台回退到 PingFang SC；若仍异常，检查 `tkfont.families()` 里有哪些中文字体 |
 | 提示"无法验证开发者" | macOS Gatekeeper | 右键 → 打开；或 `xattr -cr dist/NanningSUHI.app` |
 | 报 `ModuleNotFoundError: PIL` | 误把 PIL 排除了 | `matplotlib.colors` 导入时硬依赖 PIL，必须从 `excludes` 中移除 `PIL` |
 | 报 `ModuleNotFoundError: sklearn` | 旧版代码残留 | 现在不该出现；检查是否有文件还在 `import sklearn` |

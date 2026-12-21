@@ -64,9 +64,46 @@ FIELD_GROUPS = [
 REQUIRED_COLUMNS = ["date"] + [f for _, fs in FIELD_GROUPS for _, f, _ in fs]
 
 
+def pick_font(*candidates):
+    """挑一个系统上真实存在的中文字体。
+
+    「Microsoft YaHei」是 Windows 字体，macOS 上并不存在。
+    Tk 找不到字体时不会报错，而是静默退化成方块或空白——这类问题
+    在 Windows 开发机上完全看不出来，必须按平台探测。
+    注意：必须在 Tk 根窗口创建之后调用，否则拿不到字体列表。
+    """
+    try:
+        import tkinter.font as tkfont
+        available = set(tkfont.families())
+    except Exception:  # noqa: BLE001
+        return candidates[0]
+    for name in candidates:
+        if name in available:
+            return name
+    return candidates[-1]
+
+
+FONT_CANDIDATES = (
+    "Microsoft YaHei",     # Windows
+    "PingFang SC",         # macOS 简体中文首选
+    "Hiragino Sans GB",    # macOS 备选
+    "Heiti SC",
+    "Noto Sans CJK SC",    # Linux
+    "Arial Unicode MS",
+)
+
+# 创建 Tk 根窗口后填充，见 App.__init__
+FONT_UI = "TkDefaultFont"
+FONT_MONO = "Courier"
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        # 根窗口建好之后才能枚举系统字体
+        global FONT_UI, FONT_MONO
+        FONT_UI = pick_font(*FONT_CANDIDATES)
+        FONT_MONO = pick_font("Consolas", "Menlo", "Monaco", "Courier New")
         self.title(f"{APP_TITLE}  v{APP_VERSION}")
         self.geometry("1180x760")
         self.minsize(980, 680)
@@ -88,11 +125,11 @@ class App(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("Title.TLabel", font=("Microsoft YaHei", 15, "bold"))
+        style.configure("Title.TLabel", font=(FONT_UI, 15, "bold"))
         style.configure("Sub.TLabel", foreground="#555")
         style.configure("Head.TLabelframe.Label",
-                        font=("Microsoft YaHei", 10, "bold"))
-        style.configure("Big.TLabel", font=("Microsoft YaHei", 22, "bold"))
+                        font=(FONT_UI, 10, "bold"))
+        style.configure("Big.TLabel", font=(FONT_UI, 22, "bold"))
         style.configure("Treeview", rowheight=24)
 
     def _load_model(self):
@@ -188,7 +225,7 @@ class App(tk.Tk):
         self.lbl_pred.pack(pady=(18, 2))
         ttk.Label(res, text="预测地表温度 (°C)", style="Sub.TLabel").pack()
 
-        self.lbl_risk = tk.Label(res, text="等待评估", font=("Microsoft YaHei", 13, "bold"),
+        self.lbl_risk = tk.Label(res, text="等待评估", font=(FONT_UI, 13, "bold"),
                                  fg="#666")
         self.lbl_risk.pack(pady=12)
 
@@ -654,7 +691,7 @@ class App(tk.Tk):
     # 关于
     # ==================================================================
     def _build_about_tab(self):
-        txt = tk.Text(self.tab_about, wrap="word", font=("Microsoft YaHei", 10),
+        txt = tk.Text(self.tab_about, wrap="word", font=(FONT_UI, 10),
                       padx=20, pady=16, relief="flat", background="#fbfcfd")
         txt.pack(fill="both", expand=True)
         content = f"""{APP_TITLE}  v{APP_VERSION}
