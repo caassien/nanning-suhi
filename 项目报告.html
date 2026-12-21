@@ -417,6 +417,7 @@ wind_speed_10m_max, cloud_cover_mean, precipitation_sum</code></pre>
 <p>其二，界面字体写死成了 <code>Microsoft YaHei</code>，这是 Windows 字体，macOS 上并不存在。Tk 找不到字体的行为是<strong>静默降级</strong>，不报错，直接退化成方块或空白。这个隐患在 Windows 开发机上永远暴露不出来。</p>
 <p><strong>解决</strong>：改用 Homebrew 的 Python 3.12 + <code>python-tk@3.12</code>（提供 Tk 9.1）重新打包；同时把字体改成按平台探测——<code>pick_font()</code> 依次尝试 <code>Microsoft YaHei → PingFang SC → Hiragino Sans GB → Noto Sans CJK SC</code>，取第一个系统上真实存在的。注意必须在 Tk 根窗口创建之后调用，否则 <code>tkfont.families()</code> 拿不到字体列表。</p>
 <p>这个问题的教训是：<strong>「程序能启动」和「程序能用」是两件事</strong>。自检脚本只验证了数据链路，没有验证渲染，所以没能提前发现。后来把 Tk 版本检查也写进了打包文档的第一节。</p>
+<p>修完界面空白之后紧接着又发现：图表区的中文全是方块。这是因为 <strong>matplotlib 有自己独立的字体配置</strong>，跟 tkinter 完全是两套——改了 <code>tkinter.font</code> 对图表毫无影响。补上 <code>setup_matplotlib_fonts()</code> 后正常。同时给自检脚本加了第 [7] 步：渲染一张带中文的图，捕获 matplotlib 的缺字警告。缺字在 matplotlib 里同样是静默的，不报错、不抛异常，只是画成方块，没有这个检查就永远发现不了。</p>
 <h3>3.3 扩展功能及用途</h3>
 <table><thead><tr>
 <th>扩展功能</th>

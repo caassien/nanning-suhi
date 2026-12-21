@@ -268,7 +268,8 @@ ls -lh dist/NanningSUHI-1.0.dmg
 | 启动报"找不到模型文件" | `resources/` 未打入 | 检查 `dist/NanningSUHI/resources/model_params.json` 是否存在；确认 spec 的 `datas` 三项都在 |
 | 双击无反应 | 无控制台看不到错误 | 用命令行 `./dist/NanningSUHI/NanningSUHI` 运行看输出 |
 | **窗口打开但一片空白** | **Tk 8.5 在新 macOS 的渲染缺陷** | 装 `python-tk@3.12`，用 Homebrew Python 3.12 重建。详见第一节 |
-| 界面出现方块/豆腐块 | 字体写死为 Windows 字体 | `pick_font()` 会按平台回退到 PingFang SC；若仍异常，检查 `tkfont.families()` 里有哪些中文字体 |
+| 界面文字是方块 | 字体写死为 Windows 字体 | `pick_font()` 会按平台回退到 PingFang SC；若仍异常，检查 `tkfont.families()` |
+| **图表里中文是方块**（界面正常） | **matplotlib 有独立的字体配置** | `setup_matplotlib_fonts()` 已处理；它与 tkinter 是两套配置，改界面字体不会影响图表 |
 | 提示"无法验证开发者" | macOS Gatekeeper | 右键 → 打开；或 `xattr -cr dist/NanningSUHI.app` |
 | 报 `ModuleNotFoundError: PIL` | 误把 PIL 排除了 | `matplotlib.colors` 导入时硬依赖 PIL，必须从 `excludes` 中移除 `PIL` |
 | 报 `ModuleNotFoundError: sklearn` | 旧版代码残留 | 现在不该出现；检查是否有文件还在 `import sklearn` |

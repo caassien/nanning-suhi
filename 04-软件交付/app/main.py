@@ -26,6 +26,39 @@ try:
 except Exception:  # noqa: BLE001
     HAS_MPL = False
 
+
+FONT_CANDIDATES = (
+    "Microsoft YaHei",     # Windows
+    "PingFang SC",         # macOS 简体中文首选
+    "Hiragino Sans GB",    # macOS 备选
+    "Heiti SC",
+    "Noto Sans CJK SC",    # Linux
+    "Arial Unicode MS",
+)
+
+
+def setup_matplotlib_fonts():
+    """让 matplotlib 能显示中文。
+
+    matplotlib 有自己独立的字体配置，跟 tkinter 完全是两套。
+    不配置的话，图表里的中文会全变成方块（豆腐块），而且不报错。
+    这里按平台挑第一个系统上真实存在的字体，最后把 sans-serif
+    列表整体换成它——比只设 font.family 更可靠，能覆盖到各个组件。
+    """
+    if not HAS_MPL:
+        return None
+    from matplotlib import font_manager, rcParams
+
+    available = {f.name for f in font_manager.fontManager.ttflist}
+    for name in FONT_CANDIDATES:
+        if name in available:
+            rcParams["font.sans-serif"] = [name, "DejaVu Sans"]
+            # 负数负号用 ASCII 连字符，否则中文下可能显示成方块
+            rcParams["axes.unicode_minus"] = False
+            return name
+    rcParams["axes.unicode_minus"] = False
+    return None
+
 import predictor as P
 
 APP_TITLE = "南宁城市地表热环境评估系统"
@@ -83,15 +116,6 @@ def pick_font(*candidates):
     return candidates[-1]
 
 
-FONT_CANDIDATES = (
-    "Microsoft YaHei",     # Windows
-    "PingFang SC",         # macOS 简体中文首选
-    "Hiragino Sans GB",    # macOS 备选
-    "Heiti SC",
-    "Noto Sans CJK SC",    # Linux
-    "Arial Unicode MS",
-)
-
 # 创建 Tk 根窗口后填充，见 App.__init__
 FONT_UI = "TkDefaultFont"
 FONT_MONO = "Courier"
@@ -104,6 +128,8 @@ class App(tk.Tk):
         global FONT_UI, FONT_MONO
         FONT_UI = pick_font(*FONT_CANDIDATES)
         FONT_MONO = pick_font("Consolas", "Menlo", "Monaco", "Courier New")
+        # matplotlib 的字体是另一套配置，必须单独设，否则图表中文变方块
+        self.mpl_font = setup_matplotlib_fonts()
         self.title(f"{APP_TITLE}  v{APP_VERSION}")
         self.geometry("1180x760")
         self.minsize(980, 680)
@@ -797,6 +823,30 @@ def selftest() -> int:
         # 图表后端检查
         import matplotlib
         print(f"[6] matplotlib 后端 {matplotlib.get_backend()}")
+
+        # 中文字体检查：不验证这个的话，图表会显示成一片方块却不报错
+        import warnings
+        font = setup_matplotlib_fonts()
+        print(f"[7] matplotlib 中文字体 {font or '未找到（中文将显示为方块）'}")
+        if font:
+            from matplotlib.figure import Figure
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                fig = Figure(figsize=(3, 2), dpi=70)
+                ax = fig.add_subplot(111)
+                ax.set_title("热风险等级分布")
+                ax.set_xlabel("格点数量（个）")
+                fig.savefig(os.devnull if os.name != "nt" else "NUL",
+                            format="png")
+                missing = [w for w in caught
+                           if "missing from font" in str(w.message)]
+            if missing:
+                print(f"SELFTEST-FAIL 中文字体缺字：{font}")
+                return 1
+            print("    中文渲染正常，无缺字警告")
+        else:
+            print("SELFTEST-FAIL 未找到可显示中文的字体")
+            return 1
 
         print("SELFTEST-PASS")
         return 0
