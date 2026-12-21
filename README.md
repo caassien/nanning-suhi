@@ -32,6 +32,8 @@
 ├── README.md                # 本文件
 ├── 项目报告.docx             # 最终项目报告
 ├── 项目报告.md               # 报告源文件
+├── 项目报告.html             # 报告网页版
+├── export_main_report.py    # 报告导出脚本（md → docx/html）
 │
 ├── 01-选题与采集/            # 开题报告与数据源验证
 │   ├── README.md
