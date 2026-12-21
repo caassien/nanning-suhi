@@ -33,29 +33,32 @@ import predictor as P
 APP_TITLE = "南宁城市地表热环境评估系统"
 APP_VERSION = "1.0"
 
-# 输入字段分组：(显示名, 字段名, 默认值, 单位说明)
+# 输入字段分组：(显示名, 字段名, 默认值)
+# 默认值取自数据集中的真实格点（南宁郊区、2024-12-24 晴天），
+# 保证用户打开软件直接点"开始评估"就能得到合理结果（约 21 °C）。
+# 若用臆造值，多特征同时偏离训练分布会导致预测异常。
 FIELD_GROUPS = [
     ("地表覆盖（比例 0-1）", [
-        ("建成区占比", "lc_built_frac", 0.50),
-        ("林地占比", "lc_tree_frac", 0.10),
+        ("建成区占比", "lc_built_frac", 0.20),
+        ("林地占比", "lc_tree_frac", 0.57),
         ("耕地占比", "lc_crop_frac", 0.20),
-        ("水体占比", "lc_water_frac", 0.02),
-        ("草地占比", "lc_grass_frac", 0.10),
-        ("裸地占比", "lc_bare_frac", 0.03),
-        ("灌木占比", "lc_shrub_frac", 0.03),
-        ("湿地占比", "lc_wetland_frac", 0.02),
+        ("水体占比", "lc_water_frac", 0.001),
+        ("草地占比", "lc_grass_frac", 0.015),
+        ("裸地占比", "lc_bare_frac", 0.007),
+        ("灌木占比", "lc_shrub_frac", 0.0),
+        ("湿地占比", "lc_wetland_frac", 0.0),
     ]),
     ("地形", [
-        ("平均高程(m)", "elev_mean", 92.0),
-        ("平均坡度(°)", "slope_mean", 6.6),
-        ("地形起伏(m)", "relief_m", 59.0),
+        ("平均高程(m)", "elev_mean", 81.5),
+        ("平均坡度(°)", "slope_mean", 4.3),
+        ("地形起伏(m)", "relief_m", 28.0),
     ]),
     ("气象条件", [
-        ("日最高气温(°C)", "temperature_2m_max", 28.0),
-        ("日最低气温(°C)", "temperature_2m_min", 18.0),
-        ("日均气温(°C)", "temperature_2m_mean", 22.5),
-        ("最大风速(m/s)", "wind_speed_10m_max", 14.0),
-        ("平均云量(%)", "cloud_cover_mean", 40.0),
+        ("日最高气温(°C)", "temperature_2m_max", 18.6),
+        ("日最低气温(°C)", "temperature_2m_min", 8.5),
+        ("日均气温(°C)", "temperature_2m_mean", 13.1),
+        ("最大风速(m/s)", "wind_speed_10m_max", 15.7),
+        ("平均云量(%)", "cloud_cover_mean", 83.0),
         ("日降水(mm)", "precipitation_sum", 0.0),
     ]),
 ]
@@ -276,14 +279,19 @@ class App(tk.Tk):
         except Exception:  # noqa: BLE001
             self._set_text(self.txt_contrib, "（当前模型不支持贡献分析）")
 
+        notes = []
+        if r.get("clipped"):
+            notes.append(f"⚠ 模型原始输出 {r['raw_pred']:.1f} °C 超出训练范围，"
+                         f"已裁剪到 {r['lst_pred']:.1f} °C")
+        for w in r.get("warnings", []):
+            notes.append("⚠ " + w)
         miss = r["missing_features"]
         if miss:
-            shown = [P.FEATURE_LABELS.get(m, m) for m in miss[:6]]
-            more = f" 等 {len(miss)} 项" if len(miss) > 6 else ""
-            self.lbl_missing.config(
-                text=f"注意：以下输入未提供，已按 0 处理：{', '.join(shown)}{more}")
-        else:
-            self.lbl_missing.config(text="")
+            shown = [P.FEATURE_LABELS.get(m, m) for m in miss[:4]]
+            more = f" 等 {len(miss)} 项" if len(miss) > 4 else ""
+            notes.append(f"提示：以下输入未提供，已按训练中位数填补："
+                         f"{', '.join(shown)}{more}")
+        self.lbl_missing.config(text="\n".join(notes) if notes else "")
         self._status(f"评估完成：预测 {r['lst_pred']:.2f} °C，"
                      f"热风险 {r['risk_level']}")
 

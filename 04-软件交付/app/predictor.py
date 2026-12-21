@@ -77,6 +77,49 @@ RISK_LEVELS = [
     (99.0, "极高", "#c62828", "地表温度很高，存在明显热风险"),
 ]
 
+# 训练集目标值的合理区间（ds_A：min 12.25, max 34.35 °C）。
+# 线性模型在多特征同时偏离训练分布时会外推出荒谬结果
+# （实测出现过 49.92 °C），必须做输出裁剪。
+TRAIN_TARGET_MIN = 12.25
+TRAIN_TARGET_MAX = 34.35
+
+# 关键输入的训练取值范围，超出时警告用户
+INPUT_RANGES = {
+    "temperature_2m_max": (16.0, 33.1),
+    "temperature_2m_min": (2.0, 26.0),
+    "temperature_2m_mean": (11.0, 26.9),
+    "lc_built_frac": (0.0, 0.95),
+    "lc_tree_frac": (0.0, 1.0),
+    "elev_mean": (65.8, 403.4),
+}
+
+
+def check_input_range(record: dict) -> list[str]:
+    """检查输入是否超出训练数据范围，返回警告列表。"""
+    warns = []
+    for k, (lo, hi) in INPUT_RANGES.items():
+        v = record.get(k)
+        if v is None:
+            continue
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            continue
+        if v < lo or v > hi:
+            label = FEATURE_LABELS.get(k, k)
+            warns.append(f"{label} = {v:g} 超出训练范围 [{lo:g}, {hi:g}]，"
+                         f"预测可能不可靠")
+    return warns
+
+
+def clip_prediction(value: float) -> tuple[float, bool]:
+    """把预测值裁剪到训练目标范围内。返回 (裁剪后值, 是否发生裁剪)。"""
+    if value < TRAIN_TARGET_MIN:
+        return TRAIN_TARGET_MIN, True
+    if value > TRAIN_TARGET_MAX:
+        return TRAIN_TARGET_MAX, True
+    return value, False
+
 
 class ModelError(Exception):
     """模型加载或预测失败。"""
@@ -162,16 +205,26 @@ def predict_one(bundle, record: dict) -> dict:
     feats = bundle["features"]
     X, missing = prep_row(record, feats, bundle.get("impute_median"))
     try:
-        lst = float(bundle["model"].predict(X)[0])
+        raw = float(bundle["model"].predict(X)[0])
     except Exception as exc:  # noqa: BLE001
         raise ModelError(f"模型预测失败：{exc}") from exc
+
+    lst, clipped = clip_prediction(raw)
     level, color, desc = risk_level(lst)
+    warnings = check_input_range(record)
+    if clipped:
+        warnings.insert(0,
+                        f"模型原始输出 {raw:.1f} °C 超出训练数据范围，"
+                        f"已裁剪到 {lst:.1f} °C。请检查输入是否偏离训练分布。")
     return {
         "lst_pred": round(lst, 2),
+        "raw_pred": round(raw, 2),
+        "clipped": clipped,
         "risk_level": level,
         "risk_color": color,
         "risk_desc": desc,
         "missing_features": missing,
+        "warnings": warnings,
         "n_features": len(feats),
     }
 
@@ -186,9 +239,12 @@ def predict_batch(bundle, df: pd.DataFrame) -> pd.DataFrame:
         rec = {f: (None if pd.isna(r.get(f)) else r.get(f)) for f in feats}
         rows.append(prep_row(rec, feats, med)[0])
     X = pd.concat(rows, ignore_index=True)
-    preds = bundle["model"].predict(X)
-    out["预测LST_C"] = np.round(preds, 2)
-    out["热风险"] = [risk_level(v)[0] for v in preds]
+    raw = bundle["model"].predict(X)
+    clipped = np.array([clip_prediction(float(v))[0] for v in raw])
+    out["预测LST_C"] = np.round(clipped, 2)
+    out["热风险"] = [risk_level(v)[0] for v in clipped]
+    out["原始输出"] = np.round(raw, 2)
+    out["已裁剪"] = [bool(clip_prediction(float(v))[1]) for v in raw]
     return out
 
 
